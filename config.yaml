@@ -1,0 +1,58 @@
+# ACUMEN — central configuration
+# All thresholds, paths, and research-choice parameters live here so no
+# module hard-codes a number. See docs/CONTRIBUTING.md — every value below
+# marked "RESEARCH CHOICE" must be justified in the thesis, not guessed.
+
+paths:
+  data_root: data/
+  acoustic_raw: data/acoustic/
+  spatial_raw: data/spatial/
+  simulated_labels: data/simulated/
+  outputs: outputs/
+  models: outputs/models/
+
+acoustic:
+  sample_rate: 16000
+  clip_seconds: 3.0
+  backbones: [yamnet, birdnet]      # R3 ablation runs each alone + both
+  classes: [gunshot, vehicle, chainsaw, human_voice, animal_call, ambience]
+
+spatial:
+  grid_resolution_m: 500            # RESEARCH CHOICE — confirm before Phase 3
+  covariates:
+    - ndvi
+    - elevation
+    - dist_road
+    - dist_water
+    - dist_settlement
+    - population_density
+    - fire_count
+  seasonal_covariates_enabled: false  # CHIRPS/SEAS5/ENSO — optional, never a novelty claim
+
+fusion:
+  calibration_method: conformal       # conformal | platt | isotonic
+  calibration_holdout_fraction: 0.15  # chronological, never trained on
+  abstention_band: [0.40, 0.60]       # RESEARCH CHOICE — murky middle, tune on calib set
+
+cost:
+  # RESEARCH CHOICE — do not invent one table; run all scenarios and report sensitivity
+  scenarios:
+    balanced:                { miss: 1,  false_alarm: 1 }
+    conservation_sensitive:   { miss: 5,  false_alarm: 1 }
+    critical_species:         { miss: 10, false_alarm: 1 }
+    operationally_constrained:{ miss: 3,  false_alarm: 2 }
+
+decay:
+  # RESEARCH CHOICE — lambda tuned on held-out scenario data
+  shape: exponential            # none | linear | exponential | piecewise
+  lambda_per_minute: 0.01
+
+leadtime:
+  horizons_minutes: [5, 15, 30, 60]
+
+counterfactual:
+  method: minimal_perturbation   # + SHAP for feature attribution
+  top_k_features: 5
+
+experiment_tracking:
+  mlflow_tracking_uri: outputs/mlruns

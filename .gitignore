@@ -1,0 +1,53 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+.python-version
+
+# --- Jupyter ---
+.ipynb_checkpoints/
+
+# --- Environment / secrets ---
+.env
+.env.*
+*.key
+service-account*.json
+earthengine-credentials
+
+# --- Data (never commit raw data or trained weights) ---
+data/acoustic/*
+!data/acoustic/.gitkeep
+data/spatial/*
+!data/spatial/.gitkeep
+data/simulated/*
+!data/simulated/.gitkeep
+outputs/*
+!outputs/.gitkeep
+*.h5
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.pkl
+*.joblib
+
+# --- MLflow ---
+mlruns/
+mlartifacts/
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# --- Streamlit ---
+.streamlit/secrets.toml

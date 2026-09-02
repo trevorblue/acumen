@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this software or its methodology, please cite it as below."
+title: "ACUMEN: A Calibrated, Abstaining Multimodal Wildlife-Threat Alerting Framework"
+type: software
+authors:
+  - name: "ACUMEN Project"
+repository-code: "https://github.com/your-username/acumen"
+license: MIT
+version: 0.1.0
+date-released: 2026-09-02
+keywords:
+  - conservation technology
+  - bioacoustics
+  - uncertainty quantification
+  - conformal prediction
+  - multimodal fusion
+  - counterfactual explanation
+  - wildlife protection
