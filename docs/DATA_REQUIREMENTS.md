@@ -53,6 +53,31 @@ coarsened subset than nothing.
 >    break the core methodological problem. *Even a pre-2020 subset alone
 >    would be valuable.*
 
+### 2.0 At a glance — and where to start
+
+Two independent axes: how much a dataset changes what ACUMEN can claim, and
+how difficult it is to release. **They are not the same question**, and the
+best place to start is the bottom-left of this table, not the top.
+
+| Dataset | Value to the work | Release difficulty | §|
+|---|---|---|---|
+| Georeferenced incident ledger | Critical | High (low if historical/coarsened) | [2.1](#21-georeferenced-incident-ledger) |
+| Ranger patrol / SMART records | Critical | Medium–high | [2.2](#22-ranger-patrol-records-smart-or-equivalent) |
+| Field acoustic recordings | Critical | **Very low** (unlabelled ambience is near-zero sensitivity) | [2.3](#23-field-acoustic-recordings) |
+| Alert-response lifecycle | High | Medium | [2.4](#24-alert-response-lifecycle-records) |
+| Veterinary / mortality records | High | Low–medium (often a separate, lighter process) | [2.5](#25-veterinary--mortality-records-kws-and-partner-units-eg-swt) |
+| Animal telemetry | High | High for rhino, medium otherwise | [2.6](#26-animal-telemetry-elephant-rhino-other) |
+| Negative / ranger observations | High | **Low** (contains no incident information at all) | [2.7](#27-ranger-observations--negative-records) |
+| Response-time distributions | Medium–high | **Very low** (aggregate statistics only) | [2.8](#28-supporting-records) |
+| Human-wildlife conflict records | Medium–high | **Low** (routinely less restricted than poaching records) | [2.8](#28-supporting-records) |
+| Census / ranger posts / water points / weather | Medium | **Very low** | [2.8](#28-supporting-records) |
+
+> **If only a little can be released, ask for these four first.** They are
+> individually low-sensitivity, and together they still meaningfully advance
+> the work: unlabelled field audio, response-time distributions,
+> human-wildlife conflict records, and negative patrol observations. None
+> of the four discloses where poaching happened.
+
 ### Tier 1 — Critical (transforms the work)
 
 ---
@@ -352,6 +377,8 @@ patrol_id_linked
 
 | Data | Why |
 |---|---|
+| **Response-time distributions** (aggregate: report → ranger arrival, by zone or by year) | **Requires no incident data at all** — aggregate statistics only. It supplies the operational comparator the lead-time metric currently lacks: "X minutes of warning" means nothing without knowing what response times are today |
+| **Human-wildlife conflict records** (location, date, species, type) | Routinely far less restricted than poaching records, and still carries genuine spatial and temporal signal about where people and wildlife come into contact. A realistic substitute source of real, georeferenced, human-caused wildlife events when poaching records cannot be released |
 | **Species population estimates by zone** (aerial census, counts by species by year) | Grounds the alerting cost table in real relative values instead of assumed ratios; replaces guessed animal density in simulation |
 | **Ranger post locations and staffing** | Real response origins — makes lead-time figures operationally meaningful rather than abstract |
 | **Ground-truth weather and fire records** | Validates our *own* satellite-derived covariates against observations |
@@ -360,7 +387,31 @@ patrol_id_linked
 | **Narrative incident reports** (no coordinates) | Much lower sensitivity, and still yields seasonality, time-of-day, method, and species patterns |
 | **Existing sensor deployment locations** | If acoustic or camera infrastructure already exists, sensor-placement work becomes incremental rather than hypothetical |
 
-### 2.9 One request that applies across all datasets
+### 2.9 Why these volumes — what each threshold actually buys
+
+The numbers above are not arbitrary. Each is the point at which a specific
+analysis becomes possible, which is also why partial data is still worth
+sending:
+
+| Volume of incidents | What it makes possible | Why that threshold |
+|---|---|---|
+| **Aggregate counts only** (no individual records) | Macro-pattern plausibility checks — do simulated incidents cluster where real ones do? | Requires only relative frequencies by zone or season |
+| **~30–50** | Weak plausibility checks; seasonality and method-mix estimates | Too few for modelling, but enough to describe distributions |
+| **~100+ with timestamps** | A lead-time *distribution* rather than a single number | Below this you report a median with no meaningful spread |
+| **~100–200 in the calibration split alone** | Stable calibration and conformal coverage | Coverage guarantees become unreliable below roughly this size — and this is the *calibration* subset, not the total |
+| **~200+ total** | A spatial risk model over ~20 covariates | Rule of thumb of ~10 events per covariate before overfitting dominates |
+| **500–1,000+ across 5–10 years** | Seasonal, inter-annual, and adaptation analyses; walk-forward validation | Needs multiple full seasonal cycles, not one |
+
+> **A note on realism, stated plainly.** Poaching is rare, and recorded
+> incident counts in any single landscape may be well below the upper
+> figures above. We would rather be told what actually exists than receive
+> a number shaped to match our request. The minimum viable figures are
+> genuinely usable, and **class imbalance — not sample size — is the harder
+> constraint**: a few hundred incidents spread across a landscape of grid
+> cells produces extreme imbalance, which shapes evaluation design far more
+> than the raw count does.
+
+### 2.10 One request that applies across all datasets
 
 **Joinability.** The `linked_incident_id`, `linked_patrol_id`, and
 `patrol_id_linked` fields matter more than any single dataset. Incidents
