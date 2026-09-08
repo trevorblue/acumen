@@ -335,8 +335,14 @@ The acoustic branch runs entirely on public data. The spatial branch's
 ones are withheld. 33 real datasets are acquired and content-verified as of
 this writing — not just checked for file size, but for actual content
 (magic bytes, real species names in shapefile attribute tables, correct
-geographic bounds). Full register, access routes, and exactly what each
-restricted dataset would unlock: [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md).
+geographic bounds). Full register and access routes:
+[`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md).
+
+What data would close the validation gap — exact fields, realistic volumes,
+sensitivity safeguards, and what a data partner gets in return:
+[`docs/DATA_REQUIREMENTS.md`](docs/DATA_REQUIREMENTS.md). The research
+agenda that data would open up, plus the failure modes planned for in
+advance: [`docs/RESEARCH_PROGRAMME.md`](docs/RESEARCH_PROGRAMME.md).
 
 ## Roadmap
 
@@ -409,6 +415,8 @@ Full list of claims this project explicitly does not make, and why:
 | [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) | Every dataset, access routes, the data-request framing |
 | [`docs/NOVELTY.md`](docs/NOVELTY.md) | What's novel, what's dead, circular evaluation, the simulation mathematics, literature-verification method |
 | [`docs/DECISIONS_LOG.md`](docs/DECISIONS_LOG.md) | Running log of methodological questions, reasoning, decisions, and limitations accepted deliberately |
+| [`docs/DATA_REQUIREMENTS.md`](docs/DATA_REQUIREMENTS.md) | What data would close the validation gap — exact fields, volumes, sensitivity safeguards, and what partners get back |
+| [`docs/RESEARCH_PROGRAMME.md`](docs/RESEARCH_PROGRAMME.md) | The full research agenda real data would open up, constraints, and failure modes planned for in advance |
 | [`docs/PUBLICATION_STRATEGY.md`](docs/PUBLICATION_STRATEGY.md) | Thesis title, abstract structure, publishability assessment, the three-paper plan |
 | [`ACUMEN_Findings_Convergence_Report.md`](ACUMEN_Findings_Convergence_Report.md) | Full record of the multi-advisor findings/novelty debate |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Non-negotiable engineering rules that keep results honest |

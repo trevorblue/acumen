@@ -70,6 +70,17 @@ sits conceptually with Paper 2's methodological core even though its
 demonstration leans on the simulated timeline — introduce the metric in
 Paper 2, report its Tier-2 behaviour (F1/F2) in Paper 3.
 
+**Conditional Paper 4 — validation on real data.** If georeferenced
+incident records are obtained (see
+[`DATA_REQUIREMENTS.md`](DATA_REQUIREMENTS.md)), a fourth paper becomes
+available: validating the spatial branch and the lead-time metric against
+real Tsavo incidents, and reporting the simulation-to-reality gap. This is
+strictly conditional — it is not planned work, and the thesis does not
+depend on it. See [`RESEARCH_PROGRAMME.md`](RESEARCH_PROGRAMME.md) §7 for
+the decision rule on data arriving mid-thesis: past an agreed cutoff date,
+real data becomes this paper rather than a thesis chapter, so the thesis
+ships on schedule either way.
+
 ## Final checklist (verify before treating this as recorded)
 
 - [x] N1-N3 are the core novelty claims

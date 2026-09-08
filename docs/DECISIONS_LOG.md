@@ -11,6 +11,85 @@
 
 ---
 
+## 2026-09-08
+
+### Consolidating the KWS data-request strategy from four conflicting analyses
+
+**Question/Issue:** Four independent analyses of "what data should we ask
+KWS for, and what would it unlock" were produced (two advisor documents,
+one reconciliation document, and this session's own brainstorm). They
+overlapped heavily but contradicted each other on structure, volume,
+priority order, and how much research ambition to show a data partner.
+They needed merging into repo documentation without losing anything.
+
+**Reasoning and decisions made** (each recorded so it can be reversed):
+
+1. **Split into two documents rather than one.**
+   `docs/DATA_REQUIREMENTS.md` is partner-facing; `docs/RESEARCH_PROGRAMME.md`
+   is internal. Rationale: one advisor warned — correctly — that showing a
+   data holder a dozen ambitious research directions reads as a fishing
+   expedition, while the project owner explicitly wanted everything
+   captured for preparedness. Splitting satisfies both; nothing is lost.
+
+2. **Priority structure: value tiers, with sensitivity as a column.** One
+   source used a flat 1-4 list, one used 3 starred tiers, one used 7 flat
+   priorities. Adopted 3 value tiers containing all 7 datasets, plus an
+   explicit statement that coarsened and historical-only data is accepted.
+   Rationale: "how valuable" and "how easy to say yes to" are different
+   questions and a reader needs both.
+
+3. **Kept all 7 datasets**, including the two that only one source listed:
+   alert-response lifecycle records and negative/ranger-observation
+   records. Both are load-bearing (the first for measuring alert fatigue
+   and calibrating against real outcomes, the second for
+   detection-probability modelling) and dropping either would have been a
+   real loss.
+
+4. **Kept field-level specifications in full.** The most valuable single
+   contribution across the four sources was exact column names. Added a
+   cross-cutting note that **joinability** (`linked_incident_id` etc.)
+   matters more than any individual dataset.
+
+5. **Recent vs historical resolved as "both, with an easy partial yes."**
+   One source asked for 2015-2025; the recent end is the most sensitive.
+   The ask now states the full window but explicitly flags that a pre-2020
+   subset alone would be valuable.
+
+6. **Lead the "what we deliver" list with sensor-placement guidance**, not
+   validated risk maps. Rationale: it is the only deliverable that saves a
+   partner money *before* they spend it, and the easiest for a
+   non-technical decision-maker to approve. Validation serves us, not them.
+
+7. **Volume figures kept, with an honesty caveat added.** Asking for
+   "1,000+ incidents" from a landscape whose recorded total may be far
+   lower signals poor homework. The documents now state minimum-viable
+   (~200) first, explain what each tier unlocks, and recommend asking the
+   holder what actually exists rather than asserting a number. Class
+   imbalance (up to ~1:200) is flagged as the harder constraint than N.
+
+8. **Reframed "MSc vs PhD" as "thesis scope vs beyond."** The source
+   documents sorted research directions by degree level; per an earlier
+   instruction that PhD planning shouldn't sit in project docs, the
+   sequencing is kept but framed as in-scope vs future research.
+
+9. **Added material no source had:** NACOSTI/agency/ethics authorisation as
+   a timeline item that may gate everything; a decision rule for
+   late-arriving data (before cutoff → thesis, after → follow-up paper); a
+   failure-modes table; and the observation that if most Tsavo incidents
+   are snaring rather than shooting, that is a hard ceiling on what the
+   acoustic branch can ever contribute — which makes `weapon_or_method`
+   one of the most important fields in the request.
+
+10. **Added a conditional Paper 4** (validation on real data) to
+    `PUBLICATION_STRATEGY.md`, explicitly marked as not-planned work the
+    thesis does not depend on.
+
+**Status:** Both documents written and linked from the README. Outreach
+(emails, contacts, timelines) deliberately deferred — the instruction was
+to capture the content first and address contact strategy later.
+
+---
+
 ## 2026-09-07
 
 ### The findings/novelty convergence — what counts as a finding, locked
