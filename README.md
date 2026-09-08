@@ -24,13 +24,15 @@
 ## Overview
 
 ACUMEN fuses acoustic gunshot/wildlife-call detection with spatial risk
-covariates to alert rangers to likely poaching threats in Tsavo. The system
-does not claim to detect real poaching — georeferenced incident records are
-withheld for operational security, so no real answer key exists to validate
-a spatial predictor against. Instead, ACUMEN's claim is narrower and fully
-provable: **it is honest about its own uncertainty.** When it says "80%
-threat," it is empirically right about 80% of the time. When evidence is
-thin, it says so and abstains instead of guessing.
+covariates to alert rangers to likely poaching threats in Tsavo.
+
+> [!IMPORTANT]
+> **ACUMEN does not claim to detect real poaching.** Georeferenced incident
+> records are withheld for operational security, so no real answer key
+> exists to validate a spatial predictor against. Its claim is narrower and
+> fully provable: **it is honest about its own uncertainty.** When it says
+> "80% threat," it is empirically right about 80% of the time. When
+> evidence is thin, it says so and abstains instead of guessing.
 
 Two evidence branches feed a single calibrated decision:
 
@@ -103,6 +105,57 @@ flowchart LR
 Full diagram, the alert-object schema, and the build-order rules that keep
 every module honest: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
+### The decision the system is actually built to make
+
+Most alerting systems have two outcomes. ACUMEN has three — and the third
+one is the point:
+
+```mermaid
+flowchart TD
+    P["p_calibrated<br/><sub>calibrated confidence</sub>"] --> Q{"Is the evidence<br/>strong enough<br/>either way?"}
+
+    Q -->|"confident threat"| A["🚨 ALERT<br/><sub>act on this</sub>"]
+    Q -->|"confident all-clear"| N["✓ NO_ALERT<br/><sub>stand down</sub>"]
+    Q -->|"murky middle"| AB["🤷 ABSTAIN<br/><sub>says so, rather than<br/>spending ranger trust<br/>on a guess</sub>"]
+
+    A --> EX["every outcome carries a counterfactual:<br/><sub>'if X were different, this would have flipped'</sub>"]
+    N --> EX
+    AB --> EX
+
+    style AB fill:#c05621,color:#fff
+    style A fill:#9b2c2c,color:#fff
+    style N fill:#276749,color:#fff
+```
+
+A system that always answers is easy to build and easy to distrust. False
+alarms are what make rangers stop responding, so a system that knows when
+to stay quiet is worth more in the field than one with a marginally better
+accuracy score.
+
+### What happens when a shot is fired
+
+```mermaid
+sequenceDiagram
+    participant P as Poacher
+    participant S as Acoustic sensor
+    participant AC as Acoustic branch
+    participant SP as Spatial branch
+    participant F as Fusion spine
+    participant R as Ranger
+
+    P->>S: gunshot
+    S->>AC: audio clip (ambience + shot, attenuated)
+    AC->>F: p_acoustic, c_acoustic
+    SP->>F: p_spatial, c_spatial (zone covariates)
+    Note over F: fuse → calibrate → threshold
+    alt confident
+        F->>R: alert + counterfactual + cost flag
+        Note over R: lead time = t_alert − t_shot
+    else murky
+        F-->>R: ABSTAIN (logged, not surfaced as a threat)
+    end
+```
+
 ## Contributions
 
 Locked 2026-09-07 after a multi-advisor convergence on what simulation is
@@ -125,6 +178,9 @@ behind the simulation mathematics, and why quantum computing doesn't fit
 here: [`docs/NOVELTY.md`](docs/NOVELTY.md).
 
 ## Repository structure
+
+<details>
+<summary>Full directory tree</summary>
 
 ```
 acumen/
@@ -180,6 +236,8 @@ acumen/
 └── .github/                     # CI workflow + issue/PR templates
 ```
 
+</details>
+
 ## Getting started
 
 ```bash
@@ -192,10 +250,11 @@ source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-The codebase currently ships Phase 1 scaffolding: every module is a
-fully-specified stub (signature + docstring describing its contract), not a
-placeholder. See [`docs/ROADMAP.md`](docs/ROADMAP.md) for what's built and
-what's next.
+> [!NOTE]
+> The codebase currently ships **Phase 1 scaffolding**: every module is a
+> fully-specified stub — signature plus a docstring describing its
+> contract — not a placeholder, and not yet a trained model. See the
+> [roadmap](#roadmap) for exactly what exists and what comes next.
 
 ```bash
 pytest              # contract tests — currently guard the schema, not behaviour
@@ -221,15 +280,23 @@ restricted dataset would unlock: [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md).
 Ten phases across two parallel tracks — **WOO**, the prototype that earns
 real data access, and **THESIS**, the full contribution — plus 15
 objectives (O1–O15), each mapped to exactly one contribution and phase.
-Full tables: [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
-```
-1 Foundation → 2 Acoustic → 3 Spatial → 4 Fusion+Calibration ── end of WOO ──▶
-                                                                     │
-5 Cost+Decay → 6 Lead-time → 7 Dashboard → 8 Counterfactuals → 9 RL (optional)
-                                                                     │
-                                                    10 Real-data revival (if data arrives)
-```
+| | Phase | Track | "Done" looks like | Status |
+|---|---|---|---|---|
+| 1 | Foundation | WOO + THESIS | Repo skeleton, env, all datasets pulled and verified | ✅ **Complete** |
+| 2 | Acoustic branch | WOO + THESIS | A real gunshot is correctly classified with a confidence score | 🔜 **Next up** |
+| 3 | Spatial branch | WOO + THESIS | A coloured Tsavo risk map renders; the "your data goes here" slot is visible | ⬜ Queued |
+| 4 | Fusion + calibration | WOO + THESIS | One honest `p_calibrated` comes out — or the system abstains | ⬜ Queued |
+| — | *end of WOO prototype* | | | |
+| 5 | Cost + decay | THESIS | Threshold-vs-cost tables and decay curves | ⬜ Queued |
+| 6 | Lead-time metric | THESIS | Warning-time metrics reported | ⬜ Queued |
+| 7 | Dashboard | THESIS | The four panels render real pipeline data | ⬜ Queued |
+| 8 | Counterfactuals | THESIS | Every alert carries a minimal, valid, honestly-scoped counterfactual | ⬜ Queued |
+| 9 | RL adversary | THESIS | System holds (or degrades gracefully) across adversary types | ⬜ Optional |
+| 10 | Real-data revival | Upgrade | Simulated labels swapped for real ones — everything downstream upgrades automatically | ⬜ If data arrives |
+
+Full table with per-phase dependencies and the objectives mapping:
+[`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Evaluation
 
@@ -246,6 +313,11 @@ fusion, logistic-regression fusion, and uncalibrated fusion, so calibration
 and abstention have to earn their keep, not be assumed to.
 
 ## Limitations
+
+> [!WARNING]
+> These are not caveats added for modesty — they define the boundary of
+> what this project is allowed to claim. Crossing any of them turns a
+> defensible result into an indefensible one.
 
 - **No real poaching-incident data.** The spatial model is trained and
   evaluated on simulated labels. Every claim about it is scoped as
