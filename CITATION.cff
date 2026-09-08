@@ -1,10 +1,10 @@
 cff-version: 1.2.0
 message: "If you use this software or its methodology, please cite it as below."
-title: "ACUMEN: A Calibrated, Abstaining Multimodal Wildlife-Threat Alerting Framework"
+title: "ACUMEN: Acoustic-Covariate Unified Monitoring for Ecological Networks -- A Calibrated, Abstaining Multimodal Framework for Honest Wildlife-Threat Alerting"
 type: software
 authors:
   - name: "ACUMEN Project"
-repository-code: "https://github.com/your-username/acumen"
+repository-code: "https://github.com/trevorblue/acumen"
 license: MIT
 version: 0.1.0
 date-released: 2026-09-02

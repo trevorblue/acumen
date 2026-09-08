@@ -2,7 +2,7 @@
 
 # ACUMEN
 
-### **A**bstaining · **C**alibrated · **U**ncertainty-aware **M**ultimodal **E**arly-warning **N**etwork
+### **A**coustic-**C**ovariate **U**nified **M**onitoring for **E**cological **N**etworks
 
 *A framework for honest wildlife-threat alerting — Tsavo ecosystem, Kenya*
 
@@ -20,21 +20,20 @@
 
 ## Why the name
 
-**Acumen** is a real word before it's an acronym — keen insight, sound
-judgment under uncertainty. That's the whole thesis in one word: this
-project doesn't claim to see poaching happen, it claims to *know how much
-to trust what it sees*, and to say so honestly. Spelled out, each letter
-maps onto one of this project's own locked contributions, not a forced
-backronym bolted on after the fact:
+**Acumen** is also a real word — keen insight, sound judgment under
+uncertainty — which is no accident: that's the whole thesis in one word.
+Spelled out, its original full name:
 
-| Letter | Stands for | Maps to |
-|---|---|---|
-| **A** | **A**bstaining | The system says "I don't know" instead of guessing when evidence is thin — the differentiator no competing system has |
-| **C** | **C**alibrated | When it says "80% threat," it is empirically right ~80% of the time — the spine (`N1`) |
-| **U** | **U**ncertainty-aware | The reframe this whole repo is built around — see below |
-| **M** | **M**ultimodal | Acoustic (real) + spatial (real covariates, simulated incidents) fused at a single spine |
-| **E** | **E**arly-warning | The proposed lead-time evaluation metric (`N2`) — scoring warning time delivered, not just accuracy |
-| **N** | **N**etwork | The sensor network the system is built to run on in the field |
+**Acoustic-Covariate Unified Monitoring for Ecological Networks**
+
+| Word | Maps to |
+|---|---|
+| **Acoustic** | The real-data branch — gunshot/wildlife-call classification on public recordings |
+| **Covariate** | The spatial branch's inputs are real GEE *covariates* (NDVI, terrain, water, roads, fire) — precise on purpose: the covariates are real, the incident labels scored against them are simulated, and that distinction is load-bearing everywhere in this repo (`label_source`) |
+| **Unified** | The fusion spine (`N1`) — acoustic and spatial evidence meet at one calibrated, abstaining decision, not two separate scores |
+| **Monitoring** | Built for continuous field deployment on a sensor network, not a one-off detector |
+| **Ecological** | The Tsavo ecosystem this is built for, and the conservation domain generally |
+| **Networks** | Both senses at once — the physical sensor network, and the ecological network of species/relationships the multi-agent simulation models |
 
 > **ACUMEN does not claim to detect real poaching.** It claims to be
 > **honest about its own uncertainty**, so its alerts are trustworthy enough
@@ -393,9 +392,9 @@ against it.
 
 ```bibtex
 @software{acumen2026,
-  title  = {ACUMEN: Abstaining, Calibrated, Uncertainty-aware Multimodal
-            Early-warning Network -- A Framework for Honest
-            Wildlife-Threat Alerting},
+  title  = {ACUMEN: Acoustic-Covariate Unified Monitoring for Ecological
+            Networks -- A Calibrated, Abstaining Multimodal Framework for
+            Honest Wildlife-Threat Alerting},
   author = {{ACUMEN Project}},
   year   = {2026},
   url    = {https://github.com/trevorblue/acumen}
