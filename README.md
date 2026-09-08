@@ -47,6 +47,16 @@ That asymmetry is deliberate, not a shortcut. It's the reason the whole
 project is designed the way it is — see [Why this design](#why-this-design)
 below, and [`docs/NOVELTY.md`](docs/NOVELTY.md) for the full reasoning.
 
+### Where to start
+
+| If you're… | Read this first |
+|---|---|
+| An examiner or reviewer | [`docs/NOVELTY.md`](docs/NOVELTY.md) — what's claimed, what's explicitly not, and why |
+| An engineer picking up the code | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) → [`CONTRIBUTING.md`](CONTRIBUTING.md) → the module stubs |
+| A data holder (KWS, conservancy, researcher) | [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) — what data would upgrade which claim, and in what format |
+| Wondering how a decision was reached | [`docs/DECISIONS_LOG.md`](docs/DECISIONS_LOG.md) — every methodological question, with reasoning |
+| Here for the research contribution | [`ACUMEN_Findings_Convergence_Report.md`](ACUMEN_Findings_Convergence_Report.md) → [`docs/PUBLICATION_STRATEGY.md`](docs/PUBLICATION_STRATEGY.md) |
+
 ## Why this design
 
 Training and evaluating a model against labels you invented yourself is
@@ -131,6 +141,59 @@ A system that always answers is easy to build and easy to distrust. False
 alarms are what make rangers stop responding, so a system that knows when
 to stay quiet is worth more in the field than one with a marginally better
 accuracy score.
+
+### The alert object
+
+Every module downstream of the fusion spine reads and writes this one
+contract. It is fixed early and never broken — later phases only add
+fields, never remove or repurpose them:
+
+```jsonc
+{
+  "alert_id": "str",
+  "zone_id": "str",
+  "timestamp": "datetime",
+  "p_acoustic": 0.0,
+  "p_spatial": 0.0,
+  "m_missing": "str | null",     // which modality is missing/unreliable
+  "p_calibrated": 0.0,           // after fusion + calibration
+  "confidence_interval": [0.0, 0.0],
+  "action": "ALERT | NO_ALERT | ABSTAIN",
+  "species": "str",              // drives cost weighting
+  "cost_flag": "str",
+  "age_minutes": 0.0,
+  "p_decayed": 0.0,              // confidence after time-decay
+  "counterfactuals": [],
+  "evidence_is_real": false      // true only if the spatial label_source is REAL
+}
+```
+
+`source`, `label_source`, and `evidence_is_real` are **non-negotiable
+fields**. They are what keeps real and simulated evidence traceable end to
+end — the mechanical enforcement of the project's central honesty rule. No
+module may drop them.
+
+### Confidence doesn't stay still
+
+An alert from forty minutes ago is not the same evidence as one from forty
+seconds ago. Confidence decays with age, and a stale alert is
+down-weighted rather than silently treated as current:
+
+```mermaid
+stateDiagram-v2
+    [*] --> Fresh: detection fires
+    Fresh --> Aging: time passes
+    Aging --> Stale: p_decayed falls below threshold
+    Stale --> [*]: dropped from the active picture
+
+    Fresh --> Confirmed: corroborated by a second modality
+    Aging --> Confirmed: corroborated by a second modality
+    Confirmed --> [*]: acted on
+
+    note right of Aging
+        p_decayed = decay(p_calibrated, age_minutes)
+    end note
+```
 
 ### What happens when a shot is fired
 
