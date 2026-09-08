@@ -398,7 +398,7 @@ patrol_id_linked
 | **Water-point locations and seasonality** | Water is the single most important dryland covariate; satellite-derived surface water doesn't know which points are reliable in a bad year |
 | **Incident-adjacent conditions** (weather at incident time, moon phase, season) | Plausible drivers of both poaching activity and detectability |
 | **Narrative incident reports** (no coordinates) | Much lower sensitivity, and still yields seasonality, time-of-day, method, and species patterns |
-| **Existing sensor deployment locations** | If acoustic or camera infrastructure already exists, sensor-placement work becomes incremental rather than hypothetical |
+| **Existing sensor infrastructure — characteristics, not locations** | Whether acoustic or camera infrastructure already exists, and at what scale (count, type, approximate coverage extent). This makes sensor-placement work incremental rather than hypothetical. **We are not asking where active sensors are** — see §2.8b — only whether they exist and roughly how many |
 
 ### 2.8b What we are deliberately not asking for
 
