@@ -33,6 +33,33 @@ Conflating these is the most common way this conversation goes wrong.
 Category C is where the intellectually interesting work is. Category A is
 what a data partner cares about.
 
+### 1.1 Counting what is in here — read this before quoting a number
+
+The material behind this document and
+[`DATA_REQUIREMENTS.md`](DATA_REQUIREMENTS.md) was consolidated from four
+independent analyses, producing roughly **74 distinct line items**. Those
+are **not 74 research ideas**, and describing them that way invites someone
+to start counting and find the claim inflated. The honest breakdown:
+
+| Type | Approx. count | What it is |
+|---|---|---|
+| **Research ideas** | **~15** | Things that could actually be done and published — C1–C9 plus the Category B items |
+| **Data asks** | ~23 | Datasets and fields to request (carcass records, HWC, water points, moon phase, narrative reports, negative observations, field schemas…) |
+| **Tactics and framing** | ~17 | *How* to ask, not what: lead with sensor placement · the coarsening offer · state volumes explicitly · the two-document split · co-authorship |
+| **Constraints and risk management** | ~11 | Small-N realism · class imbalance · authorisation timeline · late-data decision rule · failure modes · the weapon-type ceiling |
+| **Alternative routes** | 3 | MIKE/PIKE · proxy jurisdiction · academic author routes |
+| **Organisational** | 5 | Conditional Paper 4 · the A/B/C categories · overlap analysis · sequencing |
+
+**The defensible phrasing is "roughly fifteen research directions, of which
+about five are realistically reachable"** (see §4.10) — not "seventy-four
+ideas." The first invites a serious conversation; the second invites
+scrutiny it won't survive.
+
+This is not a downgrade of the other ~59 items. The tactics and constraints
+are arguably the more valuable half — they determine whether any data is
+obtained at all. They simply are not research contributions, and should
+never be counted as such.
+
 ---
 
 ## 2. Category A — Upgrades to existing work
@@ -223,6 +250,45 @@ formulation than binary classification — and the `verification_status` and
 `case_outcome` fields requested in DATA_REQUIREMENTS.md are exactly what
 make it estimable.
 **Needs:** incident ledger with verification status.
+
+## 4.10 Reachability — which of these the data actually permits
+
+**"Restricted" and "does not exist" are different problems.** A restricted
+dataset can be released by a willing partner. A dataset that was never
+collected cannot be produced by anyone, at any level of goodwill. Several
+directions above depend on the second kind, and that needs stating before
+any of them is presented as a plan.
+
+| Direction | Enabling data | Does it plausibly exist? |
+|---|---|---|
+| C3 detection-bias-aware calibration | Patrol coverage + incidents | **Yes** — SMART-style patrol records are standard practice |
+| C4 active learning for patrol routing | Patrol + incident outcomes | **Yes** |
+| C6 species as sentinels | Field audio + telemetry + incidents | **Yes**, though it needs three datasets joined |
+| C8 abstention under scarcity | Patrol capacity + incidents | **Yes** |
+| C9 hierarchical threat verification | Incident ledger with verification status | **Yes** — the most reachable of all |
+| C1 learned abstention thresholds | Alert-response records **with confidence scores** | **Doubtful** — presupposes an automated alerting system already running and logging model confidence |
+| C2 ranger trust / alert fatigue | Alert → dispatch → arrival → verification timeline, over time | **Doubtful** — same dependency. This is the strongest idea in the document and possibly the least obtainable |
+| C7 adversary adaptation | Multi-year incidents spanning a detection deployment | **Doubtful** — requires a deployment to have happened and been recorded |
+| C5 counterfactuals as ranger training | Ranger participation, ethics clearance | **Not a dataset at all** — a human-subjects study |
+
+**Realistic count: about five of the nine are reachable** with data that
+plausibly exists somewhere. Most of Category B (§3) is also reachable, since
+it needs only the incident ledger.
+
+### What each dataset unlocks on its own
+
+Partial data is still useful, and this mapping is the most practical table
+in the document for a live conversation:
+
+| If only this is obtained | What becomes possible |
+|---|---|
+| **Incident ledger alone** | Validated spatial model · real lead-time · pattern-oriented validation (§3.1) · measuring assumption error (§3.2) · sim-to-real gap (§3.3) · cost table grounded in reality · **C9** · the acoustic-ceiling measurement |
+| **+ patrol records** | Detection-bias correction · causal deterrence (§3.4) · **C3** · **C4** · **C8** |
+| **+ field audio** | Belize→Kenya transfer tested on Kenyan audio · attenuation measured (needs distance labels) · **C6** |
+| **+ telemetry** | Movement models validated · alarm propagation checked against real movement |
+| **+ alert-response records** | **C1** · **C2** |
+| **+ multi-year spanning a deployment** | **C7** |
+| **+ ranger participation** | **C5** |
 
 ## 5. Overlap analysis — what is actually distinct
 
