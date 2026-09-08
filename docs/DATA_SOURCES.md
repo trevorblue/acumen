@@ -11,35 +11,49 @@ Every dataset ever considered, tagged by role:
 
 | Dataset | Role | Provides | Access |
 |---|---|---|---|
-| Katsis gunshot (Belize, AudioMoth) | CORE | Real gunshot recordings | Public |
-| Nieves-Acaron multi-firearm | CORE | Firearm variety | Public |
-| Kaggle gunshot set | CORE | More gunshot examples | Public |
-| ESC-50 | CORE | Vehicles, chainsaws, environmental sounds | Public |
-| Mozilla Common Voice (Swahili) | CORE | Human voice (authorised vs. intruder) | Public |
-| Macaulay Library | CORE | Wildlife audio, many species | Public |
-| Xeno-Canto | CORE | Bulk bird/animal calls, East African species | Public API |
-| Elephant Voices | CORE | Elephant call library | Public |
-| Freesound | CORE | Savanna ambience (noise-robustness) | Public (CC) |
+| Katsis gunshot (Belize, AudioMoth) | CORE | 7,787 real gunshot recordings | Public — downloaded, verified |
+| Katsis background audio | CORE | 28,195 negative/background clips | Public — downloaded, verified |
+| Nieves-Acaron multi-firearm | CORE | 2,150 files, firearm variety | Public — downloaded, verified |
+| Kaggle gunshot set | CORE | 2 datasets, 58 gun types + general | Public — downloaded, verified |
+| Vietnam gunshot (cross-region) | CANDIDATE | 6,801 files, cross-region generalization | Public (Zenodo) — downloaded, verified |
+| ESC-50 | CORE | Vehicles, chainsaws, environmental sounds | Public — downloaded, verified |
+| Mozilla Common Voice (Swahili) | CORE | Human voice (authorised vs. intruder) | Account-gated, not downloaded — substituted below |
+| Swahili call-center audio | CANDIDATE | Human-voice substitute for Common Voice | Public — downloaded, verified |
+| Macaulay Library | CORE | Wildlife audio, many species | **Dead end** — no bulk audio API (key obtained is eBird-only); Xeno-Canto covers this ground |
+| Xeno-Canto (Kenya, 769 species) | CORE | Bulk bird/animal calls, East African species | Public API — 9,065/9,073 downloaded, verified |
+| Xeno-Canto alarm calls | CORE | 207 alarm-call recordings (found within existing pull) | Public API — verified |
+| Xeno-Canto large mammals | CORE | 44 elephant/rhino/lion/buffalo/hyena recordings (global) | Public API — verified |
+| Elephant Voices (SoundCloud ethogram) | CORE | 250 elephant call recordings | Public — downloaded, verified |
+| HiruDewmi labeled elephant repo | CORE | 313 labeled clips (rumble/roar/trumpet) | Public (GitHub) — downloaded, verified |
+| Congo Soundscapes (Cornell ELP) | CANDIDATE | 24hr real forest soundscape, AWS public bucket | Public — downloaded, verified |
+| GBIF Tsavo sound recordings | CANDIDATE | 2,033 files, real taxonomic diversity (insects/frogs/mammals) | Public API — downloaded, verified |
+| Freesound | CORE | 2,996 savanna-ambience sounds, 24 categories | Public (CC) — downloaded, verified |
+| LDC Asian Elephant Vocalizations | — | Wrong species (Asian, not African) + paywalled | Skipped |
 | Rainforest Connection / RFCx | CANDIDATE + CONTEXT | Real rainforest audio; comparable deployed system | Partial |
 
 ## Spatial / environmental
 
 | Dataset | Role | Provides | Access |
 |---|---|---|---|
-| Google Earth Engine (Sentinel-2, Landsat) | CORE | NDVI, vegetation imagery | Public |
-| SRTM (via GEE) | CORE | Terrain / elevation / slope | Public |
-| OpenStreetMap | CORE | Roads, settlements, boundaries | Public |
-| WorldPop | CORE | Human population density | Public |
-| MODIS / VIIRS active fire (via GEE) | CORE | Human-incursion signal | Public |
-| Protected Planet / WDPA | CORE | Exact Tsavo boundary polygon | Public |
-| GBIF | CORE | Species occurrence GPS points | Public API |
-| iNaturalist (Kenya) | CORE | Crowd-sourced observations | Public |
-| LandDX Kenya-Tanzania | CORE | Elephant GPS movement tracks | Public |
-| Movebank | CORE | Large-mammal tracking archive | Public |
-| Wildwatch Kenya | CANDIDATE | Zooniverse citizen-science observations | Public |
-| CHIRPS | CANDIDATE | Rainfall (seasonal covariate) | Public |
-| SEAS5 (ECMWF) | CANDIDATE | Seasonal rainfall forecast | Public |
-| ENSO / ONI index | CANDIDATE | El Niño index | Public |
+| Google Earth Engine: elevation + NDVI + fire | CORE | Full-res terrain, vegetation, incursion signal | Public — downloaded, verified |
+| Google Earth Engine: NDWI, WorldCover, SAR, VIIRS nightlights, HydroSHEDS rivers | CORE | Water index, land-cover classes, radar, human-activity proxy, rivers | Public — downloaded, verified |
+| SRTM (via GEE) | CORE | Terrain / elevation / slope | Public — downloaded, verified (slope + TRI computed locally, no extra download) |
+| JRC Global Surface Water | CORE | Water occurrence/seasonality/transition, 30m | Public — downloaded, verified |
+| OpenStreetMap (Kenya extract) | CORE | Roads, settlements, boundaries | Public — downloaded, verified (334MB) |
+| WorldPop | CORE | Human population density | Public — downloaded, verified |
+| Protected Planet / WDPA | CORE | Exact Tsavo boundary polygon | Public — downloaded, verified (11.1MB) |
+| GBIF | CORE | Species occurrence GPS points (incl. full elephant/rhino pulls, 6,293 records) | Public API — downloaded, verified |
+| iNaturalist (Kenya) | CORE | Crowd-sourced observations | Public — downloaded, sample (600 of ~48,000) |
+| LandDX Kenya-Tanzania | CORE | Fencing / land-use shapefiles | Public (ArcGIS API) — downloaded, verified (111MB) |
+| Movebank: Tsavo Lion Study | CORE | Real GPS tracking, Diana/Kiboche/Romeo, 2002-2007 | Public (account) — downloaded, verified in-bbox (3,619 fixes) |
+| Movebank: baboon study (Crofoot/Mpala) | — | Real GPS data, but located in Laikipia, ~300km N of Tsavo | Downloaded but **out-of-region, not used** |
+| Movebank: wildebeest study (Stabach/Loita) | — | Real GPS data, but located in Masai Mara/Loita Plains, ~250km W of Tsavo | Downloaded but **out-of-region, not used** (only 2/285,027 points fall in Tsavo bbox) |
+| IUCN Red List range polygons (11 species) | CANDIDATE | Species-richness covariate — elephant, both rhinos, buffalo, lion, giraffe, zebra, hippo, leopard, cheetah, spotted hyena | Public (account) — 10/11 downloaded + verified, 1 pending |
+| IUCN Red List API (attribute data) | CONTEXT | Habitats, threats, population trend, conservation status per species — documentation/context, not a model input | Public API — downloaded, all 11 species |
+| Wildwatch Kenya | CANDIDATE | Zooniverse citizen-science observations | Public — not pursued |
+| CHIRPS | CANDIDATE | Rainfall, 5+ years for seasonal baselines | Public — downloaded, verified (67 months, 932MB) |
+| SEAS5 (ECMWF) | CANDIDATE | Seasonal rainfall forecast | Public — not pursued |
+| ENSO / ONI index | CANDIDATE | El Niño index | Public — downloaded, verified (920 rows, 1950-present) |
 
 > Seasonal layers (CHIRPS, SEAS5, ENSO, Wildwatch) feed the *seasonal* side
 > of the risk model only. Seasonal risk itself is **not a novelty claim** —

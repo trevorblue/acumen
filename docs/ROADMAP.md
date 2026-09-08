@@ -25,6 +25,46 @@ something already built, it isn't ready yet.
 | **9 — RL adversary** *(optional)* | THESIS | Adaptive poacher agents, environment frozen before testing | Simulation layer (replaces Phase 3's incident generator) | System shown to hold (or degrade gracefully) across multiple adversary types |
 | **10+ — Real-data revival** *(if it arrives)* | Upgrade | Swap Phase 3's simulated labels for real ones | Phase 3 socket | Spatial half becomes a real, validated predictor — everything downstream upgrades automatically |
 
+## Objectives (locked 2026-09-07, mapped to phases and contributions)
+
+See [`NOVELTY.md`](NOVELTY.md) for what N1-N3/S1-S3/F1-F4/M1-M4 mean. O1 is
+the overarching objective; O2-O15 are specific, each mapped to exactly one
+contribution and phase so nothing is pursued without a reason to.
+
+| # | Objective | Contribution | Phase |
+|---|---|---|---|
+| O1 | Design and evaluate a multimodal wildlife-threat alerting system that is honest about its own uncertainty, using acoustic and spatial signals for Tsavo | N1 (overarching) | — |
+| O2 | Develop a calibrated fusion layer whose confidence matches empirical correctness, and which abstains when evidence is weak | N1 | 4 |
+| O3 | Propose and formally define a lead-time evaluation metric, demonstrate its computation in simulation | N2 | 6 |
+| O4 | Generate counterfactual explanations showing what minimal changes would flip a decision or change confidence | N3 | 8 |
+| O5 | Formulate a cost-aware alerting rule weighting missed detections and false alarms by species-specific operational cost | S1 | 5 |
+| O6 | Model the time-decay of alert confidence so stale detections are principled down-weighted | S2 | 5 |
+| O7 | Quantify by ablation whether the dual-backbone acoustic design beats either single backbone | S3 | 2 |
+| O8 | Measure the effect of alarm propagation (enabled vs disabled) on lead-time distributions | F1 | 9 (optional) |
+| O9 | Evaluate how sensor density and placement affect lead-time curves | F2 | 9 (optional) |
+| O10 | Evaluate how multi-poacher load affects abstention and false-alarm rates | F3 | 9 (optional) |
+| O11 | Identify which behavioural/environmental assumptions most influence alerting performance via sensitivity analysis | F4 | 9 (optional) |
+| O12 | Introduce a covariate-weighted scenario generation framework (not uniform randomness) | M1 | 9 (optional) |
+| O13 | Implement an audio-grounded simulation — sensors receive composed real waveforms, not boolean labels | M2 | **2 for the mixing/augmentation piece** (strengthens the real classifier directly), 9 for full scenario playback |
+| O14 | Integrate correlated random walks, step-selection functions, and flocking into a unified movement model | M3 | 9 (optional) |
+| O15 | Extend counterfactual explanation methods to dynamic, multi-agent, time-evolving alerts | M4 | 9 (optional) |
+
+**Note on O13 / Phase 2:** the audio-mixing/augmentation half of the
+audio-grounded simulation (real gunshot clips mixed with real Kenyan
+ambience + real animal calls, distance-attenuated) is deliberately pulled
+into Phase 2, not left in Phase 9 with the rest of the simulation. It
+directly strengthens the real acoustic classifier — it's a legitimate,
+real-audio-components way to partially bridge the Belize→Kenya domain gap
+(train/test on Belize gunshots recomposed into African soundscapes) — so it
+belongs in `acoustic/ingest.py`'s augmentation step, not gated behind the
+full agent simulation. The *full* audio-realistic scenario playback (a
+poacher fires, animals alarm, sensors each hear a different composed clip,
+tick by tick) stays Phase 9, as the demo centerpiece.
+
+O5-O15 strengthen the thesis but are not novelty claims (O5-O7) or are
+optional/secondary (O8-O15, all Phase 9). See `docs/NOVELTY.md` for why
+each is capped at "claim modestly" or "include only if time permits."
+
 ## Daily discipline
 
 > "Did I write code yesterday?" Three no's in a row means the thesis is in

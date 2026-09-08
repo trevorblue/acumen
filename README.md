@@ -2,19 +2,39 @@
 
 # ACUMEN
 
-### A Calibrated, Abstaining Multimodal Wildlife-Threat Alerting Framework
+### **A**bstaining · **C**alibrated · **U**ncertainty-aware **M**ultimodal **E**arly-warning **N**etwork
 
-*Honest about its own uncertainty — for the Tsavo ecosystem, Kenya*
+*A framework for honest wildlife-threat alerting — Tsavo ecosystem, Kenya*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](requirements.txt)
 [![Status](https://img.shields.io/badge/status-research%20prototype-orange.svg)](docs/ROADMAP.md)
 [![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF.svg?logo=github-actions&logoColor=white)](.github/workflows/ci.yml)
 [![Thesis](https://img.shields.io/badge/MSc-Thesis%20Project-6f42c1.svg)](docs/NOVELTY.md)
+[![Findings](https://img.shields.io/badge/findings-7%20locked-2bffa8.svg)](docs/NOVELTY.md)
+[![Data](https://img.shields.io/badge/real%20datasets-30%2B-2bffa8.svg)](docs/DATA_SOURCES.md)
 
 </div>
 
 ---
+
+## Why the name
+
+**Acumen** is a real word before it's an acronym — keen insight, sound
+judgment under uncertainty. That's the whole thesis in one word: this
+project doesn't claim to see poaching happen, it claims to *know how much
+to trust what it sees*, and to say so honestly. Spelled out, each letter
+maps onto one of this project's own locked contributions, not a forced
+backronym bolted on after the fact:
+
+| Letter | Stands for | Maps to |
+|---|---|---|
+| **A** | **A**bstaining | The system says "I don't know" instead of guessing when evidence is thin — the differentiator no competing system has |
+| **C** | **C**alibrated | When it says "80% threat," it is empirically right ~80% of the time — the spine (`N1`) |
+| **U** | **U**ncertainty-aware | The reframe this whole repo is built around — see below |
+| **M** | **M**ultimodal | Acoustic (real) + spatial (real covariates, simulated incidents) fused at a single spine |
+| **E** | **E**arly-warning | The proposed lead-time evaluation metric (`N2`) — scoring warning time delivered, not just accuracy |
+| **N** | **N**etwork | The sensor network the system is built to run on in the field |
 
 > **ACUMEN does not claim to detect real poaching.** It claims to be
 > **honest about its own uncertainty**, so its alerts are trustworthy enough
@@ -46,8 +66,27 @@ every alert — a capability no wildlife-alerting system currently offers.
 what's actually novel here, what's dead, and why circular evaluation is the
 single biggest risk this codebase is engineered to prevent.
 
+## Project at a glance
+
+| | |
+|---|---|
+| **Real datasets acquired & content-verified** | 33 (~35GB core, ~42GB including exploratory pulls) — every one checked past filename/size to actual file content |
+| **Acoustic sources** | 14 — Belize gunshots, cross-region Vietnam gunshots, multi-firearm sets, 9,065 Xeno-Canto recordings (769 species), elephant-specific ethograms, real ambience/negatives |
+| **Spatial covariates** | 19 — full-resolution GEE elevation/NDVI/fire/water/SAR/land-cover/nightlights/rivers, WDPA, OSM, GBIF, CHIRPS, WorldPop |
+| **IUCN species range polygons** | 10 of 11 target Tsavo mammals, content-verified against each shapefile's own attribute table (not trusted by filename) |
+| **Locked findings** | 7 (3 real-data, 4 simulation) — see [`docs/NOVELTY.md`](docs/NOVELTY.md) |
+| **Locked contributions** | 3 core (N1-N3) + 3 supporting (S1-S3) + 4 methodology (M1-M4) |
+
+Every number above is real and re-checkable — see
+[`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) for the full register and
+[`docs/DECISIONS_LOG.md`](docs/DECISIONS_LOG.md) for every integrity check
+that caught a bad download along the way (rate-limited files saved as fake
+successes, a truncated boundary, a mislabelled shapefile) before it could
+quietly become a wrong result.
+
 ## Table of contents
 
+- [Project at a glance](#project-at-a-glance)
 - [Why "honesty" is the whole thesis](#why-honesty-is-the-whole-thesis)
 - [Architecture](#architecture)
 - [Contributions at a glance](#contributions-at-a-glance)
@@ -124,18 +163,28 @@ every module honest: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Contributions at a glance
 
-| # | Contribution | Kind | Status |
-|---|---|---|---|
-| N1 | Modality-aware calibrated, abstaining fusion | **Novel — the spine** | Phase 4 |
-| N2 | Cost-aware alerting (asymmetric miss/false-alarm cost) | Supporting | Phase 5 |
-| N3 | Temporal confidence decay | Supporting | Phase 5 |
-| — | Lead-time evaluation metric | **Novel** | Phase 6 |
-| R3 | Dual-backbone ablation (does YAMNet+BirdNET beat either alone?) | Empirical finding | Phase 2 |
-| — | Counterfactual "what-if" alert explanations | **Novel capability** | Phase 8 |
-| — | RL-adversary robustness evaluation | Optional, robustness-only claim | Phase 9 |
+**Locked 2026-09-07** after a multi-advisor convergence — full debate
+record at
+[`ACUMEN_Findings_Convergence_Report.md`](ACUMEN_Findings_Convergence_Report.md).
+The core rule that settled it: *a simulation finding is real when it
+measures how the method behaves, not when it claims how the world is.*
 
-Why each of these — and not the five "innovations" from the original
-proposal, which are explicitly dead — is explained in
+**N — core novelty (lead with these):**
+
+| # | Contribution | Claim | Status |
+|---|---|---|---|
+| N1 | Modality-aware calibrated, abstaining fusion | **The spine.** "80% threat" is empirically right ~80% of the time; abstains rather than guessing | Phase 4 |
+| N2 | Lead-time evaluation metric | Scores warning time delivered, not just accuracy — exists in disaster/hydrology, new to wildlife alerting | Phase 6 |
+| N3 | Counterfactual "what-if" explanations | "If X were different, this alert would not have fired" — no wildlife-alerting system currently offers this | Phase 8 |
+
+**S — supporting, established techniques applied honestly** (S1 cost-aware
+alerting, S2 confidence decay, S3 dual-backbone ablation) · **F — 4 locked
+simulation findings** (alarm propagation, sensor placement, multi-poacher
+load, sensitivity analysis) · **M — 4 methodology contributions**
+(covariate-weighted scenarios, audio-grounded simulation, CRW+SSF+Boids
+movement, dynamic-setting counterfactuals). Full tables, exact claim
+wording, actual formulas + citations for the simulation mathematics, and
+everything explicitly **not** claimed:
 [`docs/NOVELTY.md`](docs/NOVELTY.md).
 
 ## Repository structure
@@ -203,7 +252,7 @@ acumen/
 ## Getting started
 
 ```bash
-git clone https://github.com/<your-username>/acumen.git
+git clone https://github.com/trevorblue/acumen.git
 cd acumen
 
 python -m venv .venv
@@ -264,8 +313,10 @@ exactly what each restricted dataset would unlock:
 ## Roadmap
 
 Ten phases across two parallel tracks (**WOO** — the prototype that earns
-real data access; **THESIS** — the full contribution). Full table with
-per-phase "done" criteria: [`docs/ROADMAP.md`](docs/ROADMAP.md).
+real data access; **THESIS** — the full contribution), plus 15 objectives
+(O1-O15) each mapped to exactly one contribution and phase, so nothing is
+pursued without a reason to. Full tables:
+[`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ```
 1 Foundation → 2 Acoustic → 3 Spatial → 4 Fusion+Calibration ── end of WOO ──▶
@@ -274,6 +325,11 @@ per-phase "done" criteria: [`docs/ROADMAP.md`](docs/ROADMAP.md).
                                                                      │
                                                     10 Real-data revival (if data arrives)
 ```
+
+Where publication and thesis-writing plans currently stand — title,
+abstract structure, and the three-paper strategy this feeds into — is
+tracked separately at
+[`docs/PUBLICATION_STRATEGY.md`](docs/PUBLICATION_STRATEGY.md).
 
 ## Evaluation
 
@@ -319,6 +375,9 @@ this project explicitly does **not** make, and why.
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | The 10-phase build plan, WOO vs THESIS tracks |
 | [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) | Every dataset, access routes, the data-request framing |
 | [`docs/NOVELTY.md`](docs/NOVELTY.md) | What's novel, what's dead, circular evaluation, literature-verification method |
+| [`docs/DECISIONS_LOG.md`](docs/DECISIONS_LOG.md) | Running log of methodological questions, reasoning, decisions, and known limitations accepted deliberately |
+| [`docs/PUBLICATION_STRATEGY.md`](docs/PUBLICATION_STRATEGY.md) | Thesis title, abstract structure, publishability assessment, the three-paper plan and venues |
+| [`ACUMEN_Findings_Convergence_Report.md`](ACUMEN_Findings_Convergence_Report.md) | Full record of the multi-advisor findings/novelty debate — what was disputed, how it resolved, what's genuinely still open |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Non-negotiable engineering rules that keep results honest |
 | [`ACUMEN_Complete_Knowledge_Capture_v2.md`](ACUMEN_Complete_Knowledge_Capture_v2.md) | The complete research log — every decision, dead end, and formula, with reasoning |
 
@@ -334,10 +393,12 @@ against it.
 
 ```bibtex
 @software{acumen2026,
-  title  = {ACUMEN: A Calibrated, Abstaining Multimodal Wildlife-Threat Alerting Framework},
+  title  = {ACUMEN: Abstaining, Calibrated, Uncertainty-aware Multimodal
+            Early-warning Network -- A Framework for Honest
+            Wildlife-Threat Alerting},
   author = {{ACUMEN Project}},
   year   = {2026},
-  url    = {https://github.com/<your-username>/acumen}
+  url    = {https://github.com/trevorblue/acumen}
 }
 ```
 
