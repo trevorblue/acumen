@@ -294,7 +294,15 @@ subjects) needs ethics clearance regardless of data access.
 
 ## 8. What can be done with no partner data at all
 
-Nothing here is blocked; these are actionable now:
+> **The standing gap, stated plainly: nothing has actually been requested
+> from anyone yet.** The k4all enquiry about their public poaching dataset,
+> and the request for the Gitahi et al. Tsavo records via supervision, have
+> both been outstanding for the length of the project. Every dataset in
+> [`DATA_REQUIREMENTS.md`](DATA_REQUIREMENTS.md) is currently
+> hypothetical for the simple reason that no one has been asked. That is
+> the single largest unforced gap in this plan, and it is free to close.
+
+Nothing else here is blocked either; these are actionable now:
 
 | Action | Value |
 |---|---|

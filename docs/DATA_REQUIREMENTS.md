@@ -43,15 +43,21 @@ Each entry states the **minimum viable** volume, not just the ideal — we
 can do useful work with partial data, and we would rather receive a
 coarsened subset than nothing.
 
-> **Two things that make every item below easier to say yes to:**
+> **What makes every item below easier to say yes to.** Any of these
+> degraded forms is acceptable — we would rather have a coarsened subset
+> than nothing, and nearly every analysis survives them:
 >
-> 1. **We accept coarsened data.** Exact coordinates can be replaced by
->    5 km grid cells; exact timestamps by week or month; exact identities by
->    anonymised IDs. Nearly every analysis below survives coarsening.
-> 2. **We accept historical-only data.** Records more than five years old
->    are far less operationally sensitive than recent ones, and they still
->    break the core methodological problem. *Even a pre-2020 subset alone
->    would be valuable.*
+> - **Spatial coarsening** — 5 km (or larger) grid cells instead of points
+> - **Jittered coordinates** — positions randomly displaced within a known
+>   radius, preserving spatial statistics while destroying point precision
+> - **Temporal coarsening** — week or month instead of exact timestamps
+> - **Aggregated counts** — per zone, per season, with no individual records
+> - **Anonymised identifiers** — for patrols, rangers, sensors, animals
+> - **Embargoed release** — data held under a delay, or results reviewed
+>   before publication
+> - **Historical-only** — records more than five years old are far less
+>   operationally sensitive than recent ones and still break the core
+>   methodological problem. *Even a pre-2020 subset alone would be valuable*
 
 ### 2.0 At a glance — and where to start
 
@@ -190,9 +196,16 @@ rangers actually looked*, which separates "no threat there" from "nobody
 checked." `observation_type` provides the **negative observations** that
 detection-probability modelling requires (see §2.7).
 
-**Safeguards:** grid-cell summaries instead of raw tracks · aggregated
-effort (patrol-hours per cell per month) is sufficient · no ranger names,
+**Safeguards:** grid-cell summaries instead of raw tracks · no ranger names,
 team affiliations, or operational tactics.
+
+> **A much lower-sensitivity version of this ask exists.** If raw patrol
+> tracks cannot be released, **patrol-effort aggregates alone**
+> — patrol-hours per grid cell per month, with no routes, times, or team
+> details — are enough for the single most important use: correcting for
+> the fact that incidents are only recorded where rangers looked. This
+> version discloses no operational pattern and should be considered the
+> default ask if the full records are restricted.
 
 ---
 
@@ -387,6 +400,24 @@ patrol_id_linked
 | **Narrative incident reports** (no coordinates) | Much lower sensitivity, and still yields seasonality, time-of-day, method, and species patterns |
 | **Existing sensor deployment locations** | If acoustic or camera infrastructure already exists, sensor-placement work becomes incremental rather than hypothetical |
 
+### 2.8b What we are deliberately not asking for
+
+Stated explicitly, because what a request *omits* signals as much as what it
+includes:
+
+| Not requested | Why |
+|---|---|
+| Precise coordinates of recent incidents | High operational sensitivity. The coarsened and historical forms above serve the research purpose without it |
+| Arrest, prosecution, or intelligence records | Law-enforcement sensitive, involves identifiable people, and adds little the incident ledger doesn't already provide for this work |
+| Known or suspected poacher entry routes | Among the most operationally sensitive information a protected area holds. Its disclosure could cause direct harm |
+| Live or near-real-time feeds of any kind | This is retrospective research, not an operational deployment |
+| Active sensor locations | Disclosing where detection currently exists is a security risk in itself |
+
+These would each enable deployment-grade modelling, and we are not asking
+for them. Requesting operationally sensitive information early — or at all,
+without an established relationship — risks the entire request, and the
+research does not require it.
+
 ### 2.9 Why these volumes — what each threshold actually buys
 
 The numbers above are not arbitrary. Each is the point at which a specific
@@ -432,6 +463,7 @@ This is intended as an exchange, not a request.
 | **Source code** | The full pipeline, openly licensed |
 | **Honest performance reporting** | Including where the system fails, not only where it succeeds |
 | **Early access** | To the alerting system ahead of any public release |
+| **Capacity transfer** | Walkthroughs and documentation so partner staff can run, interpret, and maintain the pipeline themselves rather than depending on us |
 | **Co-authorship** | On resulting publications, where appropriate |
 
 **Responsible handling commitment:** incident locations would never be
@@ -495,6 +527,7 @@ pursued in parallel — no single holder is a blocker:
 |---|---|
 | Partner veterinary and conservation trusts operating in Tsavo | Georeferenced human-caused injury/mortality records (§2.5) |
 | Published academic datasets (e.g. Gitahi et al. 2014 Tsavo records; de Knegt et al. rhino work) | Georeferenced historical incidents, via author collaboration |
+| k4all's proposed public poaching dataset | May have been released since first announced — worth confirming directly |
 | CITES MIKE / PIKE programme | Real, aggregated, publicly available illegal-killing proportions by site — usable immediately, no permission required |
 | Conservancies and NGOs (Tsavo Trust, Big Life, Save the Elephants, ZSL) | Telemetry, incident records, existing sensor infrastructure |
 | Other jurisdictions publishing georeferenced incident data | A proxy dataset to de-simulate the spatial branch, even if not Tsavo |

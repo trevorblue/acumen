@@ -15,6 +15,7 @@
 [Contributions](#contributions) ·
 [Getting started](#getting-started) ·
 [Data](#data) ·
+[Data we need](#what-would-close-the-validation-gap) ·
 [Docs](#documentation)
 
 </div>
@@ -343,6 +344,44 @@ sensitivity safeguards, and what a data partner gets in return:
 [`docs/DATA_REQUIREMENTS.md`](docs/DATA_REQUIREMENTS.md). The research
 agenda that data would open up, plus the failure modes planned for in
 advance: [`docs/RESEARCH_PROGRAMME.md`](docs/RESEARCH_PROGRAMME.md).
+
+## What would close the validation gap
+
+The spatial branch is the honest weak point: real covariates, simulated
+incident labels. One dataset changes that, and the request is deliberately
+tiered so that a partial answer is still useful — a single all-or-nothing
+ask usually gets a polite no.
+
+| Tier | What | Sensitivity | What it unlocks |
+|---|---|---|---|
+| **0** | Ranger post locations · patrol-effort aggregates · response-time distributions · census counts per block | Low | Response times give the lead-time metric a real baseline — "12 minutes of warning" currently has nothing to compare against. Census counts replace guessed animal density |
+| **1** | Poaching incidents **>5 years old**, snapped to a 5–10km grid, dates rounded to month | Low–medium | **Breaks circular evaluation on its own.** Historical data is far less operationally sensitive than recent — the highest value-to-resistance ask on the list |
+| **2** | Carcass records (incl. decomposition stage → time-since-death) · human-wildlife conflict records · recent incidents, coarsened | Medium | Time-since-death reveals the *real current detection latency* — the number this project claims to improve. HWC records are usually far easier to obtain and still spatially informative |
+| **3** | Precise recent coordinates · arrest/intelligence records · entry routes | High | Deployment-grade modelling — **deliberately not requested.** Asking for operationally sensitive data can poison the whole request, and the research doesn't need it |
+
+Two asks sit outside that table and are worth separating out:
+
+- **Any real Tsavo field audio** — even *unlabelled* ambient recordings.
+  Near-zero sensitivity, and it is exactly the target-domain background
+  needed to attack the Belize→Kenya transfer problem. Probably the single
+  most winnable ask here.
+- **Collared elephant/rhino telemetry** — the only thing that could ever
+  validate the movement models underpinning the simulation layer, which
+  currently cannot be validated even in principle.
+
+**An uncomfortable but important constraint:** even in the best case, N will
+be small. Kenya's elephant poaching collapsed after the 2012–2014 peak, so a
+10–15 year window might realistically yield a few hundred to ~1,500 records
+— not tens of thousands. That is not a problem for this design: gradient-
+boosted trees on zonal covariates are correctly sized for a few hundred
+events, where a CNN on raw imagery would be hopeless. The architecture
+already anticipated the data regime that actually exists.
+
+Full field-level schemas, per-claim volume justifications, sensitivity
+safeguards, and what a partner receives in return:
+[`docs/DATA_REQUIREMENTS.md`](docs/DATA_REQUIREMENTS.md). What the data
+would open up, and the failure modes planned for in advance:
+[`docs/RESEARCH_PROGRAMME.md`](docs/RESEARCH_PROGRAMME.md).
 
 ## Roadmap
 
