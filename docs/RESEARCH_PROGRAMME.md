@@ -251,6 +251,27 @@ formulation than binary classification — and the `verification_status` and
 make it estimable.
 **Needs:** incident ledger with verification status.
 
+### C10 — Live-operations extensions (needs infrastructure this project doesn't have)
+
+Ten more ideas surfaced from `ACUMEN_Master_Blueprint_v3.html` (session
+2026-09-09 review), all requiring live, deployed infrastructure — patrol
+GPS feeds, community-reporting channels, multi-species collar networks, a
+real sensor network to monitor — that this project does not have and
+cannot simulate meaningfully. Correctly left as future work, not built:
+
+| Idea | What it would add | What it needs |
+|---|---|---|
+| **Community intelligence prior** | A verified community report temporarily elevates a cell's spatial risk for a time window — a human-eyewitness signal satellites can't see | A community-reporting channel and its verification process |
+| **Patrol coverage modifier** | Adjusts alert urgency by how exposed a location is right now (unpatrolled vs. a ranger 2km away) | Live ranger GPS positions |
+| **Patrol effort bias correction** | Corrects the bias that heavily patrolled areas show more incidents simply because someone was there to record them | Historical patrol logs — **this is the same idea as C3 (detection-bias-aware calibration) above, under a different name; no new action, already captured** |
+| **Cross-site transfer prior** | Initialise the spatial model with general poaching patterns learned across many other protected areas before Tsavo-specific data refines it — a meta-learning warm start | Access to another organisation's multi-site dataset (e.g. an EarthRanger-scale deployment). **Distinct from Finding 2 (Belize↔Vietnam acoustic transfer) — that transfers an acoustic classifier across two audio corpora already in hand; this would transfer spatial risk patterns across protected areas, needing data this project has no route to** |
+| **Outcome-driven retraining** | Verified alert outcomes become labelled training examples that retrain both branches — a stronger version of the (already-cut) bidirectional feedback loop | Incident-outcome logging over time |
+| **Offline alert priority queue** | Alerts cache locally with an expiry window and deliver in priority order when connectivity returns, so the system stays useful in real dead-zones | An offline-first mobile/field architecture |
+| **Multi-species convergence score** | One species fleeing a zone is a weak signal; three species simultaneously fleeing is a strong one — composite disturbance across species | Multi-species live GPS tracking |
+| **Source reliability weighting** | Each alert source (sensor, reporter) gets a dynamic credibility score from its track record, weighting its contribution to the fused confidence | Multiple sources with a track record over time |
+| **Patrol recency decay** | Poachers avoid freshly patrolled areas; a cell's effective risk should dip after a patrol sweeps it and recover over time | Patrol-movement data — **already named as an aspiration in `DATA_SOURCES.md`'s "what patrol data unlocks," not newly identified** |
+| **Tactical response engine** | Fastest route, estimated response time, recommended team size, likely escape routes for a dispatched alert | A real road/terrain network; a lighter version (response time + team size only) is feasible without one |
+
 ## 4.10 Reachability — which of these the data actually permits
 
 **"Restricted" and "does not exist" are different problems.** A restricted

@@ -11,6 +11,92 @@
 
 ---
 
+## 2026-09-09 (later)
+
+### Mining the original HTML blueprints: 35 ideas audited, novelty-checked, integrated or reconciled
+
+**Question/Issue:** Five early-stage HTML planning documents
+(`ACUMEN_Master_Blueprint.html`, `-MORE.html`, `-MOREEE.html`, `_v3.html`,
+`ACUMEN_Roadmap.html`) predate the current locked project structure and
+were never systematically checked against it. `_v3.html` (53 sections)
+confirmed to be the most complete — the other three are earlier drafts it
+supersedes, with nothing found in them that `_v3.html` dropped. Its
+Section 46 "Master Feature Classification" table lists 35 candidate
+features across categories A (core)/B (self-contained)/C (needs live
+infrastructure)/D (hybrid), an honest triage the project had never
+reconciled against what's actually locked.
+
+**Reasoning — the audit, by category:**
+- **11 of 35** are already built and match a locked contribution (the
+  acoustic classifier, fusion layer, NDVI/seasonal covariates, confidence
+  decay = S2, cost-of-response = S1, sensor placement, 3D terrain
+  visualisation, etc.)
+- **1 was already explicitly cut** — the bidirectional feedback loop,
+  already in `NOVELTY.md`'s dead list.
+- **8 evolved, partially match, or turned out to be the same idea under a
+  different name** — see reconciliation table below.
+- **16 were never carried forward.** Of these, 10 are self-contained and
+  buildable now with no extra infrastructure; the remaining 6 (community
+  intelligence prior, patrol coverage modifier, outcome-driven retraining,
+  offline priority queue, multi-species convergence, source reliability
+  weighting, tactical response engine — several correctly already flagged
+  by the blueprint itself as Category C, needing live patrol GPS,
+  community-reporting infrastructure, or multi-site data this project has
+  no route to) were correctly never built.
+
+**The critical finding — do not skip novelty-checking blueprint ideas just
+because they're old.** Before integrating any of the 10 self-contained
+"never carried forward" ideas, live-checked the three that read as
+strongest. All three had real, close prior art:
+- CLAP zero-shot bioacoustic detection is already done — BioLingual
+  (`github.com/david-rx/BioLingual`) and a Microsoft Research paper
+  benchmark exactly this, including on gunshots specifically.
+- The proposed "behavioural disturbance layer" (GPS-collar movement
+  anomaly as a live poacher-detection signal) **is de Knegt et al. (2021)
+  again** — already this project's own cited closest precedent. The
+  blueprint's "novel contribution" framing for this was simply wrong.
+- "Proactive deployment engine" (dynamic risk-based patrol allocation) is
+  not new — PAWS already does game-theoretic patrol planning, and more
+  recent published work does live risk-based deployment.
+
+This is exactly the failure mode the project has already been burned by
+once (the seasonal-risk claim missing Rashidi et al.) and caught itself on
+again this session (M2, M4). The blueprint documents were written without
+this verification step and would have reintroduced the same risk if
+integrated uncritically.
+
+**Decision:**
+1. Added all 9 self-contained, buildable-now ideas as **O16-O24** in
+   `ROADMAP.md`, explicitly walled off from the locked O1-O15/N/S/F/M
+   structure and explicitly marked as carrying **no novelty claim** —
+   including the three checked above, each annotated with the prior art
+   that rules out a novelty claim for it.
+2. Added the 10 infrastructure-dependent ideas to `RESEARCH_PROGRAMME.md`
+   §4 as a new subsection (C10), consistent with how the rest of that
+   document already handles "needs data/infrastructure this project
+   doesn't have."
+3. Did **not** add anything to `NOVELTY.md`'s N/S/F/M contribution
+   tables — nothing surfaced clears the bar these already went through.
+
+**The 8 "evolved / partial / related-but-different" items, reconciled:**
+
+| Blueprint idea | Resolution |
+|---|---|
+| SHAP Explainability | Superseded by counterfactual explanations (N3) as the actual locked claim. SHAP itself remains cited as a supporting technique. No action needed — already correctly evolved, just never narrated as such until now |
+| 3D Column Risk Map | Not the same as the 3D terrain work already built (`terrain_3d.html`) — the blueprint frames these as complementary, not redundant: column map = strategic overview for commanders, terrain drill-down = ground-truth for a specific alert. Worth building the simple column view too, since it's cheap and serves a different reader than the terrain view does |
+| Seasonal / migration corridor flags | Partially present (HydroSHEDS rivers, LandDX elephant GPS, seasonal CHIRPS/NDVI already on disk) but never explicitly framed as migration corridors. Buildable now as covariate engineering, no new data needed — candidate for Phase 3 |
+| 3D Terrain Drill-Down | Already built, in a more advanced real-data form than originally scoped. No action |
+| Acoustic Localisation / Triangulation | Discussed earlier in the project's own history as "feasible, simulated" but is **not** one of the 7 locked findings, and the meta-warning caps that list at 7. If built at all, treat it the same way M3 was treated — build it, describe it in methods, do not claim it as a finding |
+| Patrol Effort Bias Correction | Same idea as C3 (detection-bias-aware calibration) in `RESEARCH_PROGRAMME.md`, under a different name. No new action — already captured |
+| Cross-Site Transfer Prior | Genuinely distinct from Finding 2 (Belize↔Vietnam acoustic transfer, already in hand) — this would transfer *spatial risk patterns* across protected areas, needing another organisation's multi-site data this project has no route to. Newly added to RESEARCH_PROGRAMME.md §C10 |
+| Patrol Recency Decay | Already named as an aspiration in `DATA_SOURCES.md`'s "what patrol data unlocks." No new action |
+
+**Status:** `ROADMAP.md` and `RESEARCH_PROGRAMME.md` updated. The five
+source HTML files remain at the repo root as historical record, not
+tracked in git (predate the repo).
+
+---
+
 ## 2026-09-09
 
 ### First-pass novelty verification against live literature: two claims need rework

@@ -65,6 +65,32 @@ O5-O15 strengthen the thesis but are not novelty claims (O5-O7) or are
 optional/secondary (O8-O15, all Phase 9). See `docs/NOVELTY.md` for why
 each is capped at "claim modestly" or "include only if time permits."
 
+## Additional operational objectives (O16-O24) — engineering additions, not novelty claims
+
+Sourced from `ACUMEN_Master_Blueprint_v3.html` (repo root, session 2026-09-09
+review), which independently proposed 35 features across four categories
+(A = core, B = self-contained addition, C = needs live-infrastructure this
+project doesn't have, D = hybrid). Category A and most of Category B either
+already match N1-N3/S1-S3 under different names, or were never carried
+forward. The nine below are the self-contained, buildable-now items with no
+locked-doc equivalent yet. **None of these carry a novelty claim** — three
+were checked live and found to have real prior art (noted per row); the
+rest were never claimed as novel by the source document either. Build them,
+if built, as engineering additions the same way S1-S3 are framed: sound,
+owned, not novel.
+
+| # | Objective | Prior art / basis | Phase |
+|---|---|---|---|
+| O16 | Add open-world acoustic detection: an autoencoder trained only on normal background soundscape (flags anything that reconstructs poorly, without needing to know what it is), plus CLAP-based zero-shot detection from a text description for a threat type never in training | Autoencoder anomalous-sound detection is established (mostly industrial-audio literature). CLAP for bioacoustics is **already done**: BioLingual (`github.com/david-rx/BioLingual`) and a Microsoft Research paper benchmark exactly this across birds/frogs/whales/gunshots | 9 (optional) |
+| O17 | Add a real-time behavioural-disturbance signal from GPS-collar movement data (path deviation, speed spike, herd scatter) as an extra input to the fusion score | **This is de Knegt et al. (2021) again** — already our closest cited precedent (Chapter 1). Framing this as a new signal rather than a re-implementation of the cited paper would be indefensible | 9 (optional) |
+| O18 | Add a live, continuously-updating "which zones are under-covered right now" dashboard for commanders, distinct from the static risk map | Dynamic, risk-based patrol deployment is not new — PAWS itself does game-theoretic patrol planning; more recent work (SmartPatrol, robust RL for green security) does live risk-based deployment | 9 (optional) |
+| O19 | Add environmental/silence-anomaly detection — flag when the acoustic baseline itself changes (e.g. sudden animal silence), not just discrete events | Not independently checked; framed by the source as an operational feature, not a claimed contribution | 9 (optional) |
+| O20 | Add a species-specific hard-rule override to the cost-aware alerting layer (e.g. a rhino-zone detection always escalates regardless of score) | Extends S1 (cost-aware alerting) rather than adding a new mechanism | 5 |
+| O21 | Add a temporal risk multiplier — adjust the spatial risk score by hour, lunar phase, and season, using data already on disk | Free to compute from existing GEE/CHIRPS data; not independently novelty-checked | 3 (optional) |
+| O22 | Add weather-adjusted acoustic confidence — report reduced reliability under rain/wind rather than a flat confidence number | Self-contained, cheap; not independently novelty-checked | 2 (optional) |
+| O23 | Add a template-based natural-language alert narrative, converting the counterfactual/SHAP output into one operational sentence | Trivial (slot-filling, not new AI); improves usability of N3's output, doesn't extend its claim | 7 |
+| O24 | Design (not build, until real sensors exist) a sensor-network health monitor distinguishing "no signal" from "no threat" | Meaningless without a real deployed network — design the schema now, defer implementation | 9 (optional, design-only) |
+
 ## Daily discipline
 
 > "Did I write code yesterday?" Three no's in a row means the thesis is in
