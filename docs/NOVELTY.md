@@ -41,8 +41,8 @@ real lead time rangers would see," "this is how elephants actually behave."
 
 | # | Contribution | Claim | Data basis |
 |---|---|---|---|
-| **N1** | Modality-aware calibrated, abstaining fusion — **the spine** | "When the system says '80% threat,' it is empirically right ~80% of the time; when evidence is weak, it says 'I don't know' instead of guessing." | Real acoustic + simulated spatial |
-| **N2** | Lead-time evaluation metric | "We propose and demonstrate a lead-time-oriented evaluation framework that measures warning time, not just accuracy." | Simulated timeline |
+| **N1** | Modality-aware calibrated, abstaining fusion — **the spine** | "Calibrated, abstaining prediction is established in clinical and autonomous-systems settings. We find limited evidence of its application to multimodal wildlife-threat alerting, and extend it with modality-aware calibration conditioned on which evidence source is missing." | Real acoustic + simulated spatial |
+| **N2** | Lead-time evaluation metric | "Lead-time-oriented evaluation is established in disaster, epidemiological, and collision-avoidance early warning. We find no application of it to wildlife-threat alerting, where evaluation remains accuracy-based, and adapt it to this setting." (Moderate strength, not "novel metric" — the general technique of lead-time evaluation exists in four adjacent fields; the contribution is the domain adaptation) | Simulated timeline |
 | **N3** | Counterfactual "what-if" explanations | "To the best of our knowledge, the first work to introduce counterfactual explanations for wildlife-threat alerts." | Real acoustic (strong) + illustrative spatial (weaker) |
 
 These three alone clear an MSc thesis bar. N1 is the methodological spine,
@@ -90,14 +90,19 @@ trained. **Seven is the agreed, locked cap. Do not add more.**
 
 Contributions in *how* the work is done, not standalone findings.
 
+> **M3 is demoted as of 2026-09-09.** It no longer appears in the
+> contributions list below. Build it — CRW+SSF+Boids is still the right
+> engineering choice for the movement model — but describe it in the
+> methods chapter as implementation detail, not claim it as a
+> contribution. See the verification results further down for why.
+
 | # | Contribution | Claim | Strength |
 |---|---|---|---|
 | **M1** | Covariate-weighted scenario generation | "We introduce a covariate-weighted scenario generation framework for wildlife-threat simulation, producing field-like incident distributions rather than uniform randomness." | Moderate |
 | **M2** | Audio-grounded simulation | "We implement an audio-grounded simulation where sensors receive composed waveforms from real recordings, enabling evaluation of acoustic classifiers under realistic, multi-source soundscapes." | Moderate–strong |
-| **M3** | CRW + SSF + Boids integration | "We integrate correlated random walks, step-selection functions, and flocking-based interaction into a unified movement model for simulated wildlife under poacher-induced disturbance." | Modest |
 | **M4** | Counterfactuals in dynamic multi-agent settings | "We extend counterfactual explanation methods from static/tabular data to time-evolving, multi-sensor alerts." | Moderate–strong |
 
-**Why these are modest, all four:**
+**Why these are modest, all three:**
 - Each piece is known individually.
 - The integration for this specific problem (wildlife-threat alerting) is
   the contribution.
@@ -106,10 +111,10 @@ Contributions in *how* the work is done, not standalone findings.
 **Honest caveat on M2:** the *sounds* are real; the *composition*
 (attenuation, mixing levels, overlap) is assumed — frame as "real acoustic
 components, assumed composition," vary composition parameters in
-sensitivity analysis.
-**Honest caveat on M3:** "each piece is known" is doing real work in that
-sentence — this is combination novelty, the weakest kind. Claim it modestly
-or fold into the methods section rather than a contributions list.
+sensitivity analysis. See the verification results below — a
+near-simultaneous paper (Weldy et al., MEE) does the same core mechanism
+in the same field, so this needs citing and narrowing before it's written
+up, not just hedging.
 
 ### M3 in detail — the actual mathematics behind "realistic" movement
 
@@ -466,15 +471,39 @@ cannot.
 | **N2** lead-time evaluation metric | **Partially survives.** [Tabor & Holland, "Opportunities for improving conservation early warning and alert systems," *Remote Sensing in Ecology and Conservation*, 2021](https://zslpublications.onlinelibrary.wiley.com/doi/10.1002/rse2.163) already names detection-to-alert latency as a gap in conservation alert systems generally. Does not formalize a metric or compute recall-at-horizon. | **Cite it.** Narrow the claim from "identifies the need for lead-time evaluation" to "formalizes and computes a lead-time metric," since the need was already named |
 | **M1** covariate-weighted scenario generation | **Weakened.** Existing poaching agent-based models already move agents adaptively (by memory of animal/ranger locations) rather than uniformly at random; broader ecological ABM work already conditions movement on habitat covariates. | The "not uniform random" framing is not novel on its own. Narrow to what is actually distinct: driving the simulation from the *same real GEE covariate layers* used by the operational spatial branch, at the same resolution |
 | **M2** audio-grounded simulation (composed real waveforms, not boolean labels) | **Most seriously damaged.** [Weldy et al., *Methods in Ecology and Evolution*, 2025/2026](https://besjournals.onlinelibrary.wiley.com/doi/10.1111/2041-210x.70089) generates soundscapes by layering real foreground sounds over real backgrounds for acoustic classifier training under data scarcity — same field, same core mechanism, near-simultaneous. | **Cite it as required reading before writing this section.** What may remain distinct: coupling this to a *live multi-agent alerting-pipeline test* rather than offline classifier-training augmentation. That is a narrower claim than currently written and should be checked against the full paper, not just the abstract |
-| **M3** CRW + SSF + Boids integration | **Unchanged.** No paper found combining all three for this purpose, consistent with this document's existing hedge that it is combination novelty, the weakest kind. | Keep the existing hedge; no new action |
-| **M4** counterfactuals extended to dynamic multi-agent settings | **Weakened.** CF-GODE (KDD 2023) and CEMA already perform counterfactual explanation for dynamic, time-evolving multi-agent systems, in epidemiology and autonomous-driving domains respectively. | **Locate and cite the specific papers** (found via search, not yet pinned to exact citations). Narrow the claim to the domain application; the general technique of counterfactuals-in-dynamic-multi-agent-settings is not new |
+| **M3** CRW + SSF + Boids integration | **Unchanged, then demoted anyway.** No paper found combining all three for this purpose. **Decision 2026-09-09: demote to methods-section implementation detail regardless** — still the right engineering choice, just not claimed as a contribution. See the M table above. | Removed from the contributions list. Build it, describe it in methods, don't claim it |
+| **M4** counterfactuals extended to dynamic multi-agent settings | **Weakened, now pinned.** [Jiang, Huang, Luo & Sun, "CF-GODE: Continuous-Time Causal Inference for Multi-Agent Dynamical Systems," KDD 2023, arXiv:2306.11216](https://arxiv.org/abs/2306.11216) already performs counterfactual/causal inference for dynamic, time-evolving multi-agent systems (epidemiology/policy domain). | **Cite CF-GODE explicitly.** Narrow the claim to the domain application (wildlife-threat alerting); the general technique of counterfactuals-in-dynamic-multi-agent-settings is not new |
 
-**Net effect on the claim list:** N3 and M3 are the strongest of the seven
-as currently written. N1 and N2 need citations added and narrower wording
-but survive. **M2 and M4 need real rework, not just a citation** — both
-have a close, same-mechanism paper already published, and presenting them
-as currently written risks an examiner who knows either literature
-catching it immediately.
+**Also found, not one of the seven but directly relevant:** [WildFlow,
+"Generative AI Against Poaching: Latent Composite Flow Matching for
+Wildlife Conservation," arXiv:2508.14342](https://arxiv.org/abs/2508.14342)
+(2025) — a very recent poaching-prediction paper that explicitly models
+detection bias (poaching as a latent state distinct from detection
+probability during patrols) on real Ugandan park data. This is close
+enough in subject matter to be **required related-work discussion**,
+separate from any of the seven novelty claims — it does not compete with
+N1-N3 or the M-items directly, but a Chapter 1 that discusses PAWS and
+de Knegt without mentioning it will look under-researched to anyone who
+knows the 2025-2026 literature.
+
+**Two citation errors caught while verifying supporting material, not the
+seven claims themselves, but load-bearing for Chapter 1's related work:**
+"Campos et al. (2020), PAWS, AAAI" does not exist (the real paper is Fang
+et al. 2016); "Gathura et al. (2011)," repeatedly asserted across several
+advisor documents as the required Tsavo-specific citation, has the wrong
+author — the real paper is **Kyale, D., Ngene, S., & Maingi, J. (2011).
+"Biophysical and human factors determine the distribution of poached
+elephants in Tsavo East National Park, Kenya." Pachyderm, 49, 48-60.**
+Use Kyale et al., not "Gathura et al.," in any citation of this paper.
+
+**Net effect on the claim list:** N3 is the strongest of the six remaining
+claims as currently written (M3 no longer counts, having been demoted
+outright). N1 and N2 need citations added and narrower wording but
+survive. **M2 needs real rework, not just a citation** — a close,
+same-mechanism paper (Weldy et al.) is already published in the same
+field. **M4 survives with a pinned citation and narrower wording** —
+CF-GODE does the general technique in a different domain, so the
+domain-specific claim (wildlife-threat alerting) still holds.
 
 ## The defensible combination claim
 
@@ -507,6 +536,25 @@ seasonal-risk claim missed Rashidi et al. 2016.) The verification pipeline:
 4. Treat a claim as novel only if keyword search, Elicit/Consensus, and the
    citation graph all come back empty — then confirm with a subject-matter
    supervisor who has context no tool indexes.
+
+**How to phrase a clear search result — do not say "zero results" or
+"nothing found."** That framing invites the immediate follow-up "did you
+search the right terms?", and it doesn't distinguish a genuinely thin
+literature from a search that just missed the right vocabulary. Say
+instead what was actually done and what it showed:
+
+> "We searched multiple databases with several query formulations,
+> including alternative terminology. Each component appears established in
+> isolation across other domains — abstention and conformal prediction in
+> clinical and autonomous systems, lead-time evaluation in disaster and
+> epidemiological early warning, counterfactual explanation in general
+> explainable AI — but we find no in-domain combination applied to
+> wildlife-threat alerting."
+
+Same underlying finding, but it names the databases, names the adjacent
+fields the pieces come from, and states the claim as a bounded combination
+gap rather than an absence of evidence — which survives a follow-up
+question instead of inviting one.
 
 ## The meta-warning (read before doing more framing work)
 
