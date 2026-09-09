@@ -439,7 +439,7 @@ This is why:
 |---|---|---|
 | Whether to build RL adversary agents at all | Undecided | Time remaining after N1–N3 + F1–F4 are done. Only buys the adaptive-adversary variant of F3 |
 | Terrain-effects as a formal 8th-ish finding | Leaning yes, low priority | Whether simulation gets built far enough to run terrain comparisons |
-| Novelty verification for N1–N3, M1–M4 | **NOT DONE** | Must run Scholar/Semantic Scholar/Elicit/Consensus/Connected Papers searches, then confirm with Dr. Omondi — see verification pipeline below |
+| Novelty verification for N1–N3, M1–M4 | **FIRST PASS DONE (2026-09-09), full pipeline still open** | Live web search run for all 7 claims — see §"First-pass verification results" below. Still needs the full Scholar/Semantic Scholar/Elicit/Consensus/Connected Papers pipeline plus Dr. Omondi's confirmation before any claim is treated as cleared |
 | Whether any finding upgrades from "simulated" to "validated" | Blocked | Requires real georeferenced KWS/Gitahi incident data |
 | Attenuation model validation | Blocked | No distance-labelled gunshot recordings found; stays an assumption, varied in sensitivity analysis |
 
@@ -447,6 +447,34 @@ This is why:
 about the problem):** "how close are the agents to reality?", real-world
 lead-time numbers, whether the spatial model predicts real poaching. See
 the knowledge-capture doc, "The Deepest Question," for the full reasoning.
+
+### First-pass verification results (live web search, 2026-09-09)
+
+A first pass against live literature for all seven claims (N1–N3, M1–M4).
+This is real search, not assumption — but it is `WebSearch`, not the full
+Scholar/Semantic Scholar/Elicit/Consensus/Connected Papers/citation-graph
+pipeline this document specifies above. Absence of a hit here is evidence,
+not proof. Treat every row below as provisional until the full pipeline
+runs and Dr. Omondi has weighed in — his knowledge of the field surfaces
+work that differs in terminology, which keyword search structurally
+cannot.
+
+| Claim | Result | Action required |
+|---|---|---|
+| **N3** counterfactual explanations for wildlife-threat alerts | **Survives cleanly.** Nothing found combining counterfactual explanation with poaching/wildlife alerting. | None yet — still needs the full pipeline before being called cleared |
+| **N1** modality-aware calibrated abstaining fusion | **Domain survives, technique does not.** [Kumar et al., "Beyond Confidence: Adaptive Abstention in Dual-Threshold Conformal Prediction for Autonomous System Perception," arXiv:2502.07255](https://arxiv.org/abs/2502.07255) does dual-threshold abstention + calibration for multimodal (camera/LiDAR) perception — same architecture pattern, different domain. Also [Ma et al. 2023](https://arxiv.org/abs/2306.01265) (already known). | **Cite both.** Reframe N1's claim as the domain application (wildlife-threat alerting), not the fusion-calibration-abstention pattern itself, which is not new to ML broadly |
+| **N2** lead-time evaluation metric | **Partially survives.** [Tabor & Holland, "Opportunities for improving conservation early warning and alert systems," *Remote Sensing in Ecology and Conservation*, 2021](https://zslpublications.onlinelibrary.wiley.com/doi/10.1002/rse2.163) already names detection-to-alert latency as a gap in conservation alert systems generally. Does not formalize a metric or compute recall-at-horizon. | **Cite it.** Narrow the claim from "identifies the need for lead-time evaluation" to "formalizes and computes a lead-time metric," since the need was already named |
+| **M1** covariate-weighted scenario generation | **Weakened.** Existing poaching agent-based models already move agents adaptively (by memory of animal/ranger locations) rather than uniformly at random; broader ecological ABM work already conditions movement on habitat covariates. | The "not uniform random" framing is not novel on its own. Narrow to what is actually distinct: driving the simulation from the *same real GEE covariate layers* used by the operational spatial branch, at the same resolution |
+| **M2** audio-grounded simulation (composed real waveforms, not boolean labels) | **Most seriously damaged.** [Weldy et al., *Methods in Ecology and Evolution*, 2025/2026](https://besjournals.onlinelibrary.wiley.com/doi/10.1111/2041-210x.70089) generates soundscapes by layering real foreground sounds over real backgrounds for acoustic classifier training under data scarcity — same field, same core mechanism, near-simultaneous. | **Cite it as required reading before writing this section.** What may remain distinct: coupling this to a *live multi-agent alerting-pipeline test* rather than offline classifier-training augmentation. That is a narrower claim than currently written and should be checked against the full paper, not just the abstract |
+| **M3** CRW + SSF + Boids integration | **Unchanged.** No paper found combining all three for this purpose, consistent with this document's existing hedge that it is combination novelty, the weakest kind. | Keep the existing hedge; no new action |
+| **M4** counterfactuals extended to dynamic multi-agent settings | **Weakened.** CF-GODE (KDD 2023) and CEMA already perform counterfactual explanation for dynamic, time-evolving multi-agent systems, in epidemiology and autonomous-driving domains respectively. | **Locate and cite the specific papers** (found via search, not yet pinned to exact citations). Narrow the claim to the domain application; the general technique of counterfactuals-in-dynamic-multi-agent-settings is not new |
+
+**Net effect on the claim list:** N3 and M3 are the strongest of the seven
+as currently written. N1 and N2 need citations added and narrower wording
+but survive. **M2 and M4 need real rework, not just a citation** — both
+have a close, same-mechanism paper already published, and presenting them
+as currently written risks an examiner who knows either literature
+catching it immediately.
 
 ## The defensible combination claim
 

@@ -11,6 +11,58 @@
 
 ---
 
+## 2026-09-09
+
+### First-pass novelty verification against live literature: two claims need rework
+
+**Question/Issue:** `NOVELTY.md` had carried "Novelty verification for N1-N3,
+M1-M4: NOT DONE" as an open item since the findings convergence. Before
+sending Chapter 1 to Dr. Omondi and claiming "no existing framework
+combines X, Y, Z" in the proposal text, the underlying claims needed an
+actual literature check rather than continuing to sit unverified.
+
+**Reasoning:** Ran live web searches against all seven claims (N1-N3,
+M1-M4). This is a real first pass, not the full pipeline `NOVELTY.md`
+itself specifies (Scholar/Semantic Scholar/Elicit/Consensus/Connected
+Papers/citation-graph tracing), so results are provisional, not final
+clearance — but they are substantive: two claims turned out to have a
+close, same-mechanism, same-or-adjacent-domain paper already published,
+which is exactly the failure mode that killed the project's earlier
+seasonal-risk novelty claim (Rashidi et al.).
+
+**Decision:** Recorded full per-claim results in `NOVELTY.md` under a new
+"First-pass verification results" section. Summary:
+- **Survive as written:** N3 (counterfactual explanations for
+  wildlife-threat alerts) and M3 (CRW+SSF+Boids integration, already
+  self-hedged as the weakest kind of novelty).
+- **Survive with citations added and narrower wording:** N1 (a
+  dual-threshold multimodal abstention paper exists for autonomous-vehicle
+  perception, arXiv:2502.07255 — same architecture, different domain) and
+  N2 (Tabor & Holland 2021 already names detection-to-alert latency as a
+  conservation-alerting gap, so the claim narrows from "identifies the
+  need" to "formalizes and computes a metric").
+- **Need real rework, not just a citation:** M1 (existing poaching
+  agent-based models already move agents non-uniformly by memory of
+  animal/ranger locations, so "not uniform random" alone isn't the novel
+  part) and especially **M2** (Weldy et al., *Methods in Ecology and
+  Evolution*, 2025/2026, composes real foreground sounds over real
+  backgrounds for acoustic classifier training under data scarcity — same
+  field, same core mechanism, near-simultaneous publication) and **M4**
+  (CF-GODE and CEMA already do counterfactual explanation for dynamic,
+  time-evolving multi-agent systems, in epidemiology and autonomous-driving
+  domains respectively — the general technique isn't new, only a
+  conservation-specific application could be).
+
+**Status:** Recorded in `NOVELTY.md`. Full pipeline (Scholar/Semantic
+Scholar/Elicit/Consensus/Connected Papers) and Dr. Omondi's confirmation
+still required before any of the seven is treated as cleared — his
+knowledge of the field surfaces terminology-different overlaps that
+keyword search structurally cannot. M2 and M4 specifically should not be
+presented in their current form without first reading the two close papers
+in full, not just their abstracts.
+
+---
+
 ## 2026-09-08
 
 ### Consolidating the KWS data-request strategy from four conflicting analyses
