@@ -56,7 +56,6 @@ below, and [`docs/NOVELTY.md`](docs/NOVELTY.md) for the full reasoning.
 | An examiner or reviewer | [`docs/NOVELTY.md`](docs/NOVELTY.md) — what's claimed, what's explicitly not, and why |
 | An engineer picking up the code | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) → [`CONTRIBUTING.md`](CONTRIBUTING.md) → the module stubs |
 | Asking "is this just a notebook?" | [`docs/ARCHITECTURE_TIERS.md`](docs/ARCHITECTURE_TIERS.md) — the three tiers, the simulation build, and the nine-component systems mapping |
-| [`docs/ARCHITECTURE_TIERS.md`](docs/ARCHITECTURE_TIERS.md) | The three tiers, the Tier A simulation build (S1–S9), every tool choice with its rejected alternative, and what the architecture refuses to build |
 | A data holder (KWS, conservancy, researcher) | [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) — what data would upgrade which claim, and in what format |
 | Wondering how a decision was reached | [`docs/DECISIONS_LOG.md`](docs/DECISIONS_LOG.md) — every methodological question, with reasoning |
 | Here for the research contribution | [`ACUMEN_Findings_Convergence_Report.md`](ACUMEN_Findings_Convergence_Report.md) → [`docs/PUBLICATION_STRATEGY.md`](docs/PUBLICATION_STRATEGY.md) |
@@ -285,69 +284,167 @@ to build: [`docs/ARCHITECTURE_TIERS.md`](docs/ARCHITECTURE_TIERS.md).
 
 ### Tier A architecture
 
-The critical structural fact: **the simulation is not a stage in the pipeline,
-it is the enclosure the sensing happens inside.**
+Read it left to right in nine numbered stages. **Every box names the tool that
+builds it.** The critical structural fact: the simulation (stage 3) is not a
+step in the pipeline, it is the *enclosure* stages 4 and 5 happen inside.
 
 ```mermaid
 flowchart LR
-    subgraph L0["📚 L0 — Ground truth (all real)"]
-        direction TB
-        D1["33 verified audio datasets<br/><sub>18,700 gunshot recordings</sub>"]
-        D2["GEE covariate stack<br/><sub>1 km Tsavo grid — terrain, NDVI,<br/>water, roads, land cover, rainfall</sub>"]
-        D3["Movebank telemetry<br/><sub>3,619 real lion fixes</sub>"]
-    end
 
-    subgraph L1["🌍 L1 — THE VIRTUAL TSAVO (Phase 9a, core)"]
-        direction TB
-        W["S1 world state<br/><sub>real covariates</sub>"]
-        MV["S3 movement · M3<br/><sub>CRW + SSF + Boids,<br/>fitted from real telemetry</sub>"]
-        SC["S4 scenarios · M1<br/><sub>covariate-weighted,<br/>not uniform random</sub>"]
-        AL["S6 alarm cascade · F1<br/><sub>the second signal</sub>"]
-        AU["S5 acoustic propagation · M2<br/><sub>real waveform, attenuated by<br/>distance, terrain, vegetation</sub>"]
-        SN["S7 virtual sensors<br/><sub>run the REAL classifier<br/>on real composed audio</sub>"]
-        W --> MV --> SC --> AL --> AU --> SN
-    end
+%% ══════════════ 1. REAL DATA ══════════════
+subgraph ST1["① REAL DATA ON DISK — 42 GB, all verified"]
+    direction TB
+    A1["<b>Audio corpora</b><br/>33 datasets · 18,700 gunshots<br/>28k background · 9k wildlife<br/><i>DVC</i>"]
+    A2["<b>Earth Engine covariates</b><br/>elevation · slope · TRI · NDVI · NDWI<br/>water · roads · land cover · rainfall<br/><i>earthengine-api · rasterio</i>"]
+    A3["<b>Lion telemetry</b><br/>3,619 real Movebank fixes<br/><i>movingpandas</i>"]
+end
 
-    subgraph SPAT["🛰 Spatial branch — real covariates, SIMULATED labels"]
-        direction TB
-        ZS["zonal statistics<br/><sub>covariates → 1 km cells</sub>"]
-        SIM["simulated incident labels<br/><sub>flagged evidence_is_real = false</sub>"]
-        XGB["XGBoost risk model<br/><sub>+ LightGBM · RF · MaxEnt baselines</sub>"]
-        RISK["🗺 RISK SURFACE<br/><sub>a calibrated risk value per<br/>1 km cell — the Tsavo risk map</sub>"]
-        ZS --> XGB
-        SIM -.->|"training labels only"| XGB
-        XGB --> RISK
-    end
+%% ══════════════ 2. PREPARE ══════════════
+subgraph ST2["② PREPARE — fit parameters before building anything"]
+    direction TB
+    B1["<b>HMM state segmentation</b><br/>extract step-length + turn-angle<br/>distributions from REAL tracks<br/><i>hmmlearn</i>"]
+    B2["<b>Zonal statistics</b><br/>rasters → one row per 1 km cell<br/><i>rasterstats · geopandas</i>"]
+    B3["<b>Grid store</b><br/>~22,000 cells, queryable<br/><i>DuckDB + spatial</i>"]
+    B2 --> B3
+end
 
-    D1 --> L1
-    D3 --> L1
-    D2 --> L1
-    D2 --> SPAT
+A1 --> ST3
+A3 --> B1
+A2 --> B2
+B3 --> ST3
+B3 --> ST6
+B1 --> ST3
 
-    SN -->|"p_acoustic, c_acoustic"| BUS["📨 L2 — Evidence Bus<br/><sub>one schema, every modality<br/>provenance non-nullable</sub>"]
-    RISK -->|"p_spatial, c_spatial<br/>(cell lookup)"| BUS
+%% ══════════════ 3. THE SIMULATION ══════════════
+subgraph ST3["③ THE VIRTUAL TSAVO — the enclosure · Phase 9a CORE"]
+    direction TB
+    C1["<b>S1 · World state</b><br/>real covariates held in memory<br/>O-1 lookup every tick<br/><i>NumPy · DuckDB</i>"]
+    C2["<b>S3 · Movement · M3</b><br/>CRW von Mises + SSF logit + Boids<br/>parameters FITTED, not invented<br/><i>numba · scipy.stats</i>"]
+    C3["<b>S4 · Scenarios · M1</b><br/>entry points drawn from a covariate<br/>probability surface, seeded RNG<br/><i>NumPy</i>"]
+    C4["<b>S6 · Alarm cascade · F1</b><br/>hear → flee → call → propagate<br/>makes the SECOND signal<br/><i>networkx</i>"]
+    C5["<b>S5 · Acoustic propagation · M2</b><br/>real gunshot WAV attenuated by distance,<br/>air absorption, terrain occlusion from the<br/>real DEM, vegetation; mixed with real<br/>Kenyan ambience + real alarm calls<br/><i>pyroomacoustics · librosa · soundfile</i>"]
+    C1 --> C2 --> C3 --> C4 --> C5
+end
 
-    subgraph L3["⚖️ L3 — Decision core (identical code in Tier C)"]
-        direction TB
-        F["fuse — g(p, c, m)"] --> C["calibrate<br/><sub>0.71 → 0.58</sub>"] --> T["abstain<br/><sub>τℓ &lt; τu</sub>"] --> X["cost · decay · counterfactual"]
-    end
+%% ══════════════ 4. SENSING ══════════════
+subgraph ST4["④ SENSING — inside the simulation, but the model is REAL"]
+    direction TB
+    D1["<b>S7 · Virtual sensors</b><br/>each receives its OWN waveform,<br/>never a boolean. Placement sweep = F2<br/><i>TensorFlow</i>"]
+    D2["<b>Dual-backbone classifier</b><br/>YAMNet ‖ BirdNET, two-phase<br/>transfer learning. Ablation = S3/R3<br/><i>tensorflow-hub · birdnetlib</i>"]
+    D1 --> D2
+end
 
-    BUS --> L3
+ST3 --> ST4
 
-    X --> A["🚨 ALERT"]
-    X --> AB["🤷 ABSTAIN"]
-    X --> N["✓ NO_ALERT"]
+%% ══════════════ 5. SPATIAL BRANCH ══════════════
+subgraph ST6["⑤ SPATIAL BRANCH — real covariates, SIMULATED labels"]
+    direction TB
+    E1["<b>Risk model</b><br/>XGBoost primary<br/>vs LightGBM · RandomForest ·<br/>LogReg · MaxEnt<br/><i>xgboost · lightgbm · elapid</i>"]
+    E2["<b>Simulated incident labels</b><br/>evidence_is_real = false<br/>training input ONLY"]
+    E3["<b>🗺 RISK SURFACE</b><br/>one calibrated value per 1 km cell<br/>= the Tsavo risk map"]
+    E2 -.->|"never leaves this box"| E1
+    E1 --> E3
+end
 
-    RISK -.->|"rendered"| UI["🖥 L6 console<br/><sub>risk map · scenario playback<br/>alert inspector · calibration</sub>"]
-    X -.-> UI
+%% ══════════════ 6. EVIDENCE BUS ══════════════
+F1["<b>⑥ EVIDENCE BUS</b><br/>one schema, every modality<br/>source · label_source ·<br/>evidence_is_real NON-NULLABLE<br/><i>Pydantic v2</i>"]
 
-    style L1 fill:#c05621,color:#fff
-    style SPAT fill:#4a5568,color:#fff
-    style RISK fill:#276749,color:#fff
-    style BUS fill:#2b6cb0,color:#fff
-    style L3 fill:#2b6cb0,color:#fff
-    style AB fill:#c05621,color:#fff
+D2 -->|"p_acoustic, c_acoustic"| F1
+E3 -->|"p_spatial, c_spatial"| F1
+
+%% ══════════════ 7. DECISION CORE ══════════════
+subgraph ST7["⑦ DECISION CORE — identical code in Tier C"]
+    direction TB
+    G1["<b>Fuse</b><br/>g p,c,m — m = missingness mask<br/><i>NumPy, deliberately framework-free</i>"]
+    G2["<b>Calibrate</b><br/>Platt · isotonic · conformal<br/>versioned SEPARATELY from the model<br/><i>scikit-learn · MAPIE</i>"]
+    G3["<b>Abstain</b><br/>τℓ = 0.35 · τu = 0.65<br/>three outcomes, never a bare score<br/><i>plain Python</i>"]
+    G4["<b>Cost + decay</b><br/>argmin expected cost<br/>confidence decays with evidence age<br/><i>plain Python</i>"]
+    G5["<b>Counterfactual</b><br/>minimal change that flips the call,<br/>generated AT decision time<br/><i>DiCE</i>"]
+    G1 --> G2 --> G3 --> G4 --> G5
+end
+
+F1 --> ST7
+
+%% ══════════════ 8. OUTCOMES ══════════════
+G5 --> H1["🚨 <b>ALERT</b><br/>dispatch"]
+G5 --> H2["🤷 <b>ABSTAIN</b><br/>hold · watch · say why"]
+G5 --> H3["✓ <b>NO_ALERT</b><br/>stand down"]
+
+%% ══════════════ 9. EVAL, VALIDATE, OPERATE ══════════════
+subgraph ST9["⑨ EVALUATE · VALIDATE · OPERATE"]
+    direction TB
+    I1["<b>L4 Evaluation</b><br/>lead time Lᵢ · recall at horizon<br/>PR-AUC · Brier · ECE · ablations<br/>never AUC-ROC<br/><i>scikit-learn · custom</i>"]
+    I2["<b>L4b Simulation validation</b><br/>face validity · macro-pattern checks ·<br/>sensitivity · property tests in CI<br/><i>SALib · pytest</i>"]
+    I3["<b>L5 Ops</b><br/>runs · artefacts · circularity gate<br/><i>MLflow · DVC · Docker · Actions</i>"]
+    I4["<b>L6 Console</b><br/>risk map · scenario playback ·<br/>alert inspector · calibration<br/><i>Streamlit · pydeck · plotly</i>"]
+end
+
+H1 --> ST9
+H2 --> ST9
+H3 --> ST9
+E3 -.->|"rendered"| I4
+ST3 -.->|"agent-ticks, sweeps"| I2
+
+style ST3 fill:#c05621,color:#fff
+style ST4 fill:#9b2c2c,color:#fff
+style ST6 fill:#4a5568,color:#fff
+style E3 fill:#276749,color:#fff
+style F1 fill:#2b6cb0,color:#fff
+style ST7 fill:#2b6cb0,color:#fff
+style H2 fill:#c05621,color:#fff
 ```
+
+### Reading it in one paragraph
+
+Real audio, real covariates and real lion tracks sit on disk **①**. Before
+anything is built, the lion tracks are fitted with a hidden Markov model to
+extract genuine movement statistics, and the rasters are reduced to one row
+per square kilometre **②**. Those feed the simulation **③**, which is a
+virtual Tsavo: real terrain, agents moving on fitted parameters, poachers
+entering at covariate-weighted points, alarm calls cascading, and a real
+gunshot waveform physically attenuated across the landscape. Sensors inside
+that world **④** each receive their own waveform and score it with the real
+trained dual-backbone classifier. Separately, the same grid trains a spatial
+risk model **⑤** whose output is the Tsavo risk map — and whose simulated
+labels never leave that box. Both branches emit records onto one bus **⑥**
+where provenance is a non-nullable field. The decision core **⑦** fuses,
+calibrates, applies the abstention thresholds, weighs cost, and writes a
+counterfactual, producing one of three outcomes **⑧**. Everything is then
+evaluated, validated and operated **⑨**.
+
+### Every tool, and what it is responsible for
+
+| Stage | Tool | Responsible for |
+|---|---|---|
+| ① | **DVC** | Versioning 42 GB by content hash; the `dvc repro` pipeline DAG |
+| ① | **earthengine-api** | Building the covariate stack once, offline. Never called at decision time |
+| ① | **rasterio · geopandas · shapely** | Raster and vector I/O |
+| ① | **movingpandas** | Handling real GPS trajectories as trajectories, not point soup |
+| ② | **hmmlearn** | Behavioural-state segmentation of real lion tracks → the step-length and turn-angle distributions the simulation moves on |
+| ② | **rasterstats** | Zonal reduction of rasters onto the 1 km grid |
+| ②⑨ | **DuckDB + spatial** | The grid, every simulated agent-tick, evidence records, alert objects. Embedded, columnar, serverless |
+| ③ | **Mesa** | ABM scaffolding: scheduler, spatial index, agent lifecycle, data collector |
+| ③ | **numba · NumPy** | JIT on the movement inner loop. Decides whether a sweep takes 20 minutes or overnight |
+| ③ | **scipy.stats** | von Mises turning angles, gamma step lengths |
+| ③ | **networkx** | The alarm-propagation cascade graph |
+| ③ | **pyroomacoustics** | Physically plausible propagation: spreading, air absorption, occlusion. This is what makes the audio *hyper*realistic rather than just quieter |
+| ③ | **librosa · soundfile** | Composing each sensor's waveform; mel-spectrograms |
+| ④ | **TensorFlow · tensorflow-hub** | YAMNet backbone, two-phase transfer learning |
+| ④ | **birdnetlib** | BirdNET backbone, the bioacoustic half of the ablation |
+| ⑤ | **XGBoost** | Primary spatial risk model. Tabular, sparse, heterogeneous — where trees still win |
+| ⑤ | **LightGBM · scikit-learn** | Comparison set: LightGBM, RandomForest, logistic-regression floor |
+| ⑤ | **elapid** | **MaxEnt**, the presence-only standard in species-distribution modelling. Its absence would be the first question from an ecology examiner |
+| ⑥ | **Pydantic v2** | The Evidence Record. Makes `evidence_is_real` a *type error* when missing, not a convention that rots |
+| ⑥ | **Pandera** | DataFrame-level schema contracts, where Pydantic guards records |
+| ⑦ | **NumPy / plain Python** | Fusion, abstention rule, cost argmin, decay — deliberately framework-free so an examiner can read them line by line |
+| ⑦ | **scikit-learn** | Platt scaling and isotonic calibration, serialised as an artefact separate from the model |
+| ⑦ | **MAPIE** | Conformal prediction sets with distribution-free coverage |
+| ⑦ | **DiCE** | Counterfactuals. *Not* SHAP — SHAP is attribution, which answers a different question |
+| ⑨ | **SALib** | Sobol and Morris sensitivity. This *is* objective O11 / finding F4 |
+| ⑨ | **MLflow** | Runs, params, metrics; model and calibrator registered as separate artefacts |
+| ⑨ | **pytest · ruff · GitHub Actions** | CI, lint, and the circularity gate that fails the build if a simulated label reaches an evaluation path |
+| ⑨ | **Docker** | Reproducible environment an examiner can actually run |
+| ⑨ | **Streamlit · pydeck · plotly** | The console. Renders a stored run; computes nothing |
 
 > [!NOTE]
 > **Where the risk map lives.** The spatial branch is *not* inside the
@@ -372,7 +469,7 @@ Four things that diagram is saying:
    and scores it with the actual trained YAMNet+BirdNET classifier. The
    acoustic branch is never simulated; only the *delivery of audio to it* is.
 2. **Everything right of the Evidence Bus is tier-invariant.** Moving to
-   physical hardware swaps what feeds L2 and changes nothing downstream.
+   physical hardware swaps what feeds the bus and changes nothing downstream.
 3. **Two modalities, two provenance classes, one decision.** The acoustic path
    is real end to end. The spatial path has real covariates but simulated
    labels, so the risk surface it produces is illustrative. Fusion combines
@@ -382,7 +479,6 @@ Four things that diagram is saying:
    raw fused score of 0.71 becomes a calibrated 0.58, which lands *between*
    the thresholds and produces `ABSTAIN` — the outcome a thresholded
    classifier cannot produce.
-
 Supporting layers, all part of Tier A: **L4** evaluation (lead time, PR-AUC,
 ECE, ablations), **L4b** simulation validation (the four non-data-grounded
 means: face validity, macro-pattern plausibility, SALib sensitivity, and
@@ -670,6 +766,7 @@ Full list of claims this project explicitly does not make, and why:
 | Document | Covers |
 |---|---|
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Full pipeline diagram, alert-object schema, build-order rules |
+| [`docs/ARCHITECTURE_TIERS.md`](docs/ARCHITECTURE_TIERS.md) | The three tiers and how they inherit, the Tier A simulation build (S1–S9), every tool choice with its rejected alternative, and what the architecture deliberately refuses to build |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | The 10-phase build plan, WOO vs THESIS tracks, objectives O1–O15 |
 | [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) | Every dataset, access routes, the data-request framing |
 | [`docs/NOVELTY.md`](docs/NOVELTY.md) | What's novel, what's dead, circular evaluation, the simulation mathematics, literature-verification method |
