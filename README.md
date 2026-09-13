@@ -12,6 +12,7 @@
 
 [Overview](#overview) ·
 [Architecture](#architecture) ·
+[Three tiers](#the-system-in-three-tiers) ·
 [Contributions](#contributions) ·
 [Getting started](#getting-started) ·
 [Data](#data) ·
@@ -54,6 +55,8 @@ below, and [`docs/NOVELTY.md`](docs/NOVELTY.md) for the full reasoning.
 |---|---|
 | An examiner or reviewer | [`docs/NOVELTY.md`](docs/NOVELTY.md) — what's claimed, what's explicitly not, and why |
 | An engineer picking up the code | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) → [`CONTRIBUTING.md`](CONTRIBUTING.md) → the module stubs |
+| Asking "is this just a notebook?" | [`docs/ARCHITECTURE_TIERS.md`](docs/ARCHITECTURE_TIERS.md) — the three tiers, the simulation build, and the nine-component systems mapping |
+| [`docs/ARCHITECTURE_TIERS.md`](docs/ARCHITECTURE_TIERS.md) | The three tiers, the Tier A simulation build (S1–S9), every tool choice with its rejected alternative, and what the architecture refuses to build |
 | A data holder (KWS, conservancy, researcher) | [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) — what data would upgrade which claim, and in what format |
 | Wondering how a decision was reached | [`docs/DECISIONS_LOG.md`](docs/DECISIONS_LOG.md) — every methodological question, with reasoning |
 | Here for the research contribution | [`ACUMEN_Findings_Convergence_Report.md`](ACUMEN_Findings_Convergence_Report.md) → [`docs/PUBLICATION_STRATEGY.md`](docs/PUBLICATION_STRATEGY.md) |
@@ -79,6 +82,40 @@ asserted in a paper.
 > openly simulated what-if. If no, the answer came from outside you, and
 > passing the test means something. Every module here is built to make
 > that question easy to answer.
+
+### Why accuracy is the wrong target here
+
+Gunshot *training* data is abundant — roughly **18,700 real recordings**
+across the Katsis, Vietnam, Nieves-Acaron and Kaggle corpora. Rarity doesn't
+affect training at all. It bites at deployment, and the arithmetic is the
+single strongest argument for everything else on this page:
+
+```
+50 sensors × 28,800 three-second windows/day  =  1,440,000 windows/day
+real gunshot sensor-detections/day            ≈            3
+
+        base rate  ≈  2 in 1,000,000
+
+a "99% accurate" classifier on that stream:
+        true positives   =         3 × 0.99  ≈       3
+        false positives  = 1,440,000 × 0.01  =  14,400
+
+        precision = 3 / 14,403  ≈  0.02%   →   99.98% of alerts false
+```
+
+> [!IMPORTANT]
+> **A 99%-accurate model is operationally worthless at this base rate**, and
+> reporting its accuracy would itself be a form of dishonesty. Every design
+> decision in ACUMEN is an answer to that number: the energy/VAD gate
+> collapses the denominator ~100× before the model ever runs, the spatial
+> branch supplies a prior, abstention stops the false-positive flood
+> consuming ranger capacity, and calibration is the only thing that makes any
+> threshold rational. **Rarity isn't an obstacle this project works around —
+> it's the reason the project needs to exist.**
+
+One consequence, applied throughout: **never report AUC-ROC on this problem.**
+It looks excellent and means nothing under extreme imbalance. Report PR-AUC,
+precision at fixed recall, and false alarms per sensor per day.
 
 ## Architecture
 
@@ -220,6 +257,108 @@ sequenceDiagram
     end
 ```
 
+## The system, in three tiers
+
+The architecture is deliberately split into three tiers, and **the tiering is
+itself the epistemic argument.** A thesis that blurs "proven", "designed" and
+"aspirational" invites an examiner to doubt all three. Drawing the lines
+first, and stating exactly which claims survive under which data conditions,
+turns *"we couldn't get poaching data"* from an apology into a methodological
+position.
+
+| | Tier | What it is | Status |
+|---|---|---|---|
+| **A** | **Thesis system** | A complete alerting system running inside a hyperrealistic virtual Tsavo. Uses only the 33 real datasets on disk plus clearly-flagged simulated incident labels | ✅ **Buildable today — this is what gets submitted** |
+| **B** | **Data-unlocked** | Same architecture. Real incident/patrol/audio data replaces simulated labels, and the simulation becomes a *fitted digital twin* | ⬜ Blocked on partner data |
+| **C** | **Field system** | Physical sensors, edge inference, store-and-forward over LoRa, live alerts to rangers | ⬜ **Designed and specified, not demonstrated** |
+
+**Nothing is rebuilt between tiers.** The fusion, calibration, abstention,
+cost and explanation layers are written once in Tier A and are identical in
+Tier C; only what feeds them changes. The simulation never disappears either —
+it changes job three times: it is *the world* in A, a *fitted digital twin*
+in B, and the *pre-production testbed* in C, where new calibrators and
+thresholds are shadow-tested before they ever touch live hardware.
+
+Full specification, including the tier inheritance contract, every tool choice
+with its rejected alternative, and what the architecture deliberately refuses
+to build: [`docs/ARCHITECTURE_TIERS.md`](docs/ARCHITECTURE_TIERS.md).
+
+### Tier A architecture
+
+The critical structural fact: **the simulation is not a stage in the pipeline,
+it is the enclosure the sensing happens inside.**
+
+```mermaid
+flowchart LR
+    subgraph L0["📚 L0 — Ground truth (all real)"]
+        direction TB
+        D1["33 verified datasets<br/><sub>18,700 gunshot recordings</sub>"]
+        D2["GEE covariate stack<br/><sub>1 km Tsavo grid</sub>"]
+        D3["Movebank telemetry<br/><sub>3,619 real lion fixes</sub>"]
+    end
+
+    subgraph L1["🌍 L1 — THE VIRTUAL TSAVO (Phase 9a, core)"]
+        direction TB
+        W["S1 world state<br/><sub>real covariates</sub>"]
+        MV["S3 movement · M3<br/><sub>CRW + SSF + Boids,<br/>fitted from real telemetry</sub>"]
+        SC["S4 scenarios · M1<br/><sub>covariate-weighted,<br/>not uniform random</sub>"]
+        AL["S6 alarm cascade · F1<br/><sub>the second signal</sub>"]
+        AU["S5 acoustic propagation · M2<br/><sub>real waveform, attenuated by<br/>distance, terrain, vegetation</sub>"]
+        SN["S7 virtual sensors<br/><sub>run the REAL classifier<br/>on real composed audio</sub>"]
+        W --> MV --> SC --> AL --> AU --> SN
+    end
+
+    L0 --> L1
+
+    SN -->|"Evidence Records"| BUS["📨 L2 — Evidence Bus<br/><sub>one schema, every modality<br/>provenance non-nullable</sub>"]
+
+    subgraph L3["⚖️ L3 — Decision core (identical code in Tier C)"]
+        direction TB
+        F["fuse — g(p, c, m)"] --> C["calibrate<br/><sub>0.71 → 0.58</sub>"] --> T["abstain<br/><sub>τℓ &lt; τu</sub>"] --> X["cost · decay · counterfactual"]
+    end
+
+    BUS --> L3
+
+    X --> A["🚨 ALERT"]
+    X --> AB["🤷 ABSTAIN"]
+    X --> N["✓ NO_ALERT"]
+
+    style L1 fill:#c05621,color:#fff
+    style BUS fill:#2b6cb0,color:#fff
+    style L3 fill:#2b6cb0,color:#fff
+    style AB fill:#c05621,color:#fff
+```
+
+Three things that diagram is saying:
+
+1. **The sensors sit inside the simulation, and they run the real model.** A
+   virtual sensor receives a physically-composed real waveform, not a boolean,
+   and scores it with the actual trained YAMNet+BirdNET classifier. The
+   acoustic branch is never simulated; only the *delivery of audio to it* is.
+2. **Everything right of the Evidence Bus is tier-invariant.** Moving to
+   physical hardware swaps what feeds L2 and changes nothing downstream.
+3. **Calibration visibly corrects overconfidence.** In the worked example a
+   raw fused score of 0.71 becomes a calibrated 0.58, which lands *between*
+   the thresholds and produces `ABSTAIN` — the outcome a thresholded
+   classifier cannot produce.
+
+Supporting layers, all part of Tier A: **L4** evaluation (lead time, PR-AUC,
+ECE, ablations), **L4b** simulation validation (the four non-data-grounded
+means: face validity, macro-pattern plausibility, SALib sensitivity, and
+internal-consistency property tests in CI), **L5** persistence and ops
+(DuckDB, MLflow, DVC, Docker, the circularity gate), and **L6** the Streamlit
+console.
+
+> [!NOTE]
+> **On systems completeness.** Sculley et al. (2015), *Hidden Technical Debt
+> in Machine Learning Systems*, makes the canonical point that ML code is a
+> small fraction of a real ML system, surrounded by nine infrastructure
+> components. Tier A addresses **all nine** — seven fully, and two
+> (machine-resource management, serving infrastructure) at a scale appropriate
+> to a single-node research system. Note the ninth, monitoring: normally the
+> component a student cannot demonstrate without a live deployment. **The
+> simulation supplies the stream to monitor.**
+
 ## Contributions
 
 Locked 2026-09-07 after a multi-advisor convergence on what simulation is
@@ -235,6 +374,12 @@ is.*
 | Supporting (own, not novel) | 3 | Cost-aware alerting · temporal confidence decay · dual-backbone ablation |
 | Simulation findings (locked) | 4 | Alarm-propagation effect on lead time · sensor placement · multi-poacher load · sensitivity analysis |
 | Methodology contributions | 4 | Covariate-weighted scenario generation · audio-grounded simulation · CRW+SSF+Boids movement model · counterfactuals in dynamic settings |
+
+**Eight of the fifteen objectives (O8–O15) are delivered by the simulation**,
+carrying all four methodology contributions and all four simulation findings.
+That is why Phase 9a is core rather than optional, and why the simulation is
+built as the environment the system runs inside rather than a module bolted
+onto it.
 
 Exact claim wording, what's explicitly excluded (agent realism, real
 poaching prediction, real Tsavo lead-time), the formulas and citations
@@ -400,8 +545,17 @@ objectives (O1–O15), each mapped to exactly one contribution and phase.
 | 6 | Lead-time metric | THESIS | Warning-time metrics reported | ⬜ Queued |
 | 7 | Dashboard | THESIS | The four panels render real pipeline data | ⬜ Queued |
 | 8 | Counterfactuals | THESIS | Every alert carries a minimal, valid, honestly-scoped counterfactual | ⬜ Queued |
-| 9 | RL adversary | THESIS | System holds (or degrades gracefully) across adversary types | ⬜ Optional |
+| 9a | **Simulation environment** | THESIS | The full alert pipeline runs end-to-end inside a synthetic park and emits real Evidence Records | ⬜ **Core** |
+| 9b | RL adversary | THESIS | System holds (or degrades gracefully) across adversary types | ⬜ Optional |
 | 10 | Real-data revival | Upgrade | Simulated labels swapped for real ones — everything downstream upgrades automatically | ⬜ If data arrives |
+
+> [!IMPORTANT]
+> **Phase 9 was reclassified on 2026-09-14.** It had been labelled wholly
+> "optional", which was wrong: **eight of the fifteen objectives (O8–O15) live
+> in the simulation**, carrying all four methodology contributions and all four
+> simulation findings. If the simulation is optional, over half the thesis is
+> optional. It is now split into **9a — simulation environment (core)** and
+> **9b — RL adversary (optional)**.
 
 Full table with per-phase dependencies and the objectives mapping:
 [`docs/ROADMAP.md`](docs/ROADMAP.md).
@@ -419,6 +573,31 @@ Full table with per-phase dependencies and the objectives mapping:
 Baselines always include acoustic-only, spatial-only, naive unweighted
 fusion, logistic-regression fusion, and uncalibrated fusion, so calibration
 and abstention have to earn their keep, not be assumed to.
+
+> [!WARNING]
+> **AUC-ROC is not reported on the detection task.** At a base rate near two
+> in a million it flatters every model and distinguishes none of them. PR-AUC,
+> precision at fixed recall, and false alarms per sensor per day are the
+> metrics that track what a ranger actually experiences.
+
+### Models actually trained
+
+One model per task is an assertion; a benchmarked set is a result.
+
+| Task | Primary and comparison set | Data |
+|---|---|---|
+| Acoustic classification | **YAMNet ‖ BirdNET** dual backbone, two-phase transfer learning. Baselines to beat: MFCC+SVM, MFCC+RandomForest, small CNN from scratch | **Real** |
+| Spatial risk | **XGBoost** primary, with LightGBM, RandomForest, logistic regression, and **MaxEnt** — the presence-only standard in species-distribution modelling | Real covariates, **simulated labels** |
+| Animal movement | **LSTM/Transformer** on GPS sequences and **HMM** behavioural-state segmentation, used to fit the simulation's movement parameters | **Real** — 3,619 lion fixes |
+| Fusion `g(·)` | Rule-based vs. learned MLP vs. weighted average — the comparison is itself a result | Mixed |
+| Calibration | Platt, isotonic, temperature scaling, conformal (MAPIE) | Held-out |
+
+> [!CAUTION]
+> **The temporal-model circularity trap.** Training a sequence model on
+> *simulated incident sequences* teaches it the generator's dynamics, not the
+> world's — that is circular. LSTMs are legitimate here only where the
+> sequences are **real**: the Movebank GPS tracks and the acoustic waveforms.
+> The thesis states explicitly which side of that line every model sits on.
 
 ## Limitations
 
