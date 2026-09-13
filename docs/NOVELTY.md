@@ -323,6 +323,38 @@ variant of F3 ("honesty survives an opponent that actively learns to break
 it" is a strictly stronger claim than "honesty survives my scripted
 rules"). Not worth building before N1-N3 and F1-F4 exist.
 
+## Why calibrated abstention is necessary here (the base-rate argument)
+
+Gunshot *training* data is abundant (~18,700 real recordings). Rarity does not
+affect training. It bites at deployment, and the arithmetic is the strongest
+single justification for N1:
+
+    50 sensors x 28,800 three-second windows/day  =  1,440,000 windows/day
+    real gunshot sensor-detections/day            ~=  3
+    base rate ~= 2 in 1,000,000
+
+    a 99%-accurate classifier:
+        TP = 3 x 0.99          ~=      3
+        FP = 1,440,000 x 0.01  =  14,400
+        precision = 3 / 14,403 ~= 0.02%   ->  99.98% of alerts false
+
+A 99%-accurate model is operationally worthless at this base rate. Every design
+choice answers that number: the VAD gate collapses the denominator ~100x, the
+spatial branch supplies a prior, abstention prevents the false-positive flood
+consuming ranger capacity, and calibration is the only thing that makes any
+threshold rational. **Rarity is not a problem for the thesis; it is the reason
+the thesis is necessary.**
+
+**Evaluation consequence:** never report ROC-AUC under this imbalance — it looks
+excellent and means nothing. Report PR-AUC, precision at fixed recall, and
+false alarms per sensor per day. Belongs in Chapter 1 nearly verbatim.
+
+**Systems framing for Chapter 2:** Sculley, D. et al. (2015), *Hidden Technical
+Debt in Machine Learning Systems*, NeurIPS. The canonical statement that ML
+code is a small fraction of a real ML system, surrounded by nine infrastructure
+components. See [`ARCHITECTURE_TIERS.md`](ARCHITECTURE_TIERS.md) for how Tier A
+maps onto all nine.
+
 ## Simulation validation methodology (the formal answer to "how do you know this isn't just made up")
 
 You cannot measure how close the simulation is to reality without real data

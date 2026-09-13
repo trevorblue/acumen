@@ -53,7 +53,7 @@ below, and [`docs/NOVELTY.md`](docs/NOVELTY.md) for the full reasoning.
 | If you're… | Read this first |
 |---|---|
 | An examiner or reviewer | [`docs/NOVELTY.md`](docs/NOVELTY.md) — what's claimed, what's explicitly not, and why |
-| An engineer picking up the code | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) → [`CONTRIBUTING.md`](CONTRIBUTING.md) → the module stubs |
+| An engineer picking up the code | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [docs/ARCHITECTURE_TIERS.md](docs/ARCHITECTURE_TIERS.md) → [`CONTRIBUTING.md`](CONTRIBUTING.md) → the module stubs |
 | A data holder (KWS, conservancy, researcher) | [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) — what data would upgrade which claim, and in what format |
 | Wondering how a decision was reached | [`docs/DECISIONS_LOG.md`](docs/DECISIONS_LOG.md) — every methodological question, with reasoning |
 | Here for the research contribution | [`ACUMEN_Findings_Convergence_Report.md`](ACUMEN_Findings_Convergence_Report.md) → [`docs/PUBLICATION_STRATEGY.md`](docs/PUBLICATION_STRATEGY.md) |

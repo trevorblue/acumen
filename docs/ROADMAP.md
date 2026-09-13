@@ -1,5 +1,10 @@
 # Roadmap — The Full Phased Build Plan
 
+> System architecture across the three tiers (what is buildable now, what
+> unlocks on partner data, what the field deployment adds):
+> [`ARCHITECTURE_TIERS.md`](ARCHITECTURE_TIERS.md). Phase 9a is specified
+> there in full as the simulation build (S1-S9).
+
 Two tracks run in parallel. **WOO** (Phases 1–4) is the smallest thing that
 makes a data-holder (e.g. Kenya Wildlife Service) think "this is real, and
 our data would make it complete." **THESIS** (Phases 5+) completes the
@@ -22,7 +27,8 @@ something already built, it isn't ready yet.
 | **6 — Lead-time metric** | THESIS | `L_i = t_i - t_first_alert_i`, recall at warning horizons | Evaluation layer, reads Phase 3 + 4 output | Warning-time metrics reported; shown to reveal what accuracy hides |
 | **7 — Dashboard** | WOO (minimal) + THESIS (full) | Four-panel Streamlit UI | Alert object (Phase 4) + every field since | The panels render real pipeline data |
 | **8 — Counterfactuals** | THESIS | SHAP + minimal-perturbation search | Fusion function + alert object (Phase 4) | Every alert carries a minimal, valid, honestly-scoped counterfactual |
-| **9 — RL adversary** *(optional)* | THESIS | Adaptive poacher agents, environment frozen before testing | Simulation layer (replaces Phase 3's incident generator) | System shown to hold (or degrade gracefully) across multiple adversary types |
+| **9a — Simulation environment** *(CORE — reclassified 2026-09-13)* | THESIS | The virtual Tsavo: real covariate grid, CRW+SSF+Boids movement, covariate-weighted scenarios, audio-grounded sensing (real composed waveforms), alarm propagation | Phase 3's grid + Phase 2's classifier + Phase 4's spine | The full alert pipeline runs end-to-end inside a synthetic park and emits real Evidence Records |
+| **9b — RL adversary** *(optional)* | THESIS | Adaptive poacher agents, environment frozen before testing | Phase 9a simulation layer | System shown to hold (or degrade gracefully) across multiple adversary types |
 | **10+ — Real-data revival** *(if it arrives)* | Upgrade | Swap Phase 3's simulated labels for real ones | Phase 3 socket | Spatial half becomes a real, validated predictor — everything downstream upgrades automatically |
 
 ## Objectives (locked 2026-09-07, mapped to phases and contributions)
@@ -40,14 +46,14 @@ contribution and phase so nothing is pursued without a reason to.
 | O5 | Formulate a cost-aware alerting rule weighting missed detections and false alarms by species-specific operational cost | S1 | 5 |
 | O6 | Model the time-decay of alert confidence so stale detections are principled down-weighted | S2 | 5 |
 | O7 | Quantify by ablation whether the dual-backbone acoustic design beats either single backbone | S3 | 2 |
-| O8 | Measure the effect of alarm propagation (enabled vs disabled) on lead-time distributions | F1 | 9 (optional) |
-| O9 | Evaluate how sensor density and placement affect lead-time curves | F2 | 9 (optional) |
-| O10 | Evaluate how multi-poacher load affects abstention and false-alarm rates | F3 | 9 (optional) |
-| O11 | Identify which behavioural/environmental assumptions most influence alerting performance via sensitivity analysis | F4 | 9 (optional) |
-| O12 | Introduce a covariate-weighted scenario generation framework (not uniform randomness) | M1 | 9 (optional) |
-| O13 | Implement an audio-grounded simulation — sensors receive composed real waveforms, not boolean labels | M2 | **2 for the mixing/augmentation piece** (strengthens the real classifier directly), 9 for full scenario playback |
-| O14 | Integrate correlated random walks, step-selection functions, and flocking into a unified movement model | M3 | 9 (optional) |
-| O15 | Extend counterfactual explanation methods to dynamic, multi-agent, time-evolving alerts | M4 | 9 (optional) |
+| O8 | Measure the effect of alarm propagation (enabled vs disabled) on lead-time distributions | F1 | **9a (core)** |
+| O9 | Evaluate how sensor density and placement affect lead-time curves | F2 | **9a (core)** |
+| O10 | Evaluate how multi-poacher load affects abstention and false-alarm rates | F3 | **9a (core)** |
+| O11 | Identify which behavioural/environmental assumptions most influence alerting performance via sensitivity analysis | F4 | **9a (core)** |
+| O12 | Introduce a covariate-weighted scenario generation framework (not uniform randomness) | M1 | **9a (core)** |
+| O13 | Implement an audio-grounded simulation — sensors receive composed real waveforms, not boolean labels | M2 | **2 for the mixing/augmentation piece** (strengthens the real classifier directly), **9a (core)** for full scenario playback |
+| O14 | Integrate correlated random walks, step-selection functions, and flocking into a unified movement model | M3 | **9a (core)** |
+| O15 | Extend counterfactual explanation methods to dynamic, multi-agent, time-evolving alerts | M4 | **9a (core)** |
 
 **Note on O13 / Phase 2:** the audio-mixing/augmentation half of the
 audio-grounded simulation (real gunshot clips mixed with real Kenyan
@@ -61,9 +67,29 @@ full agent simulation. The *full* audio-realistic scenario playback (a
 poacher fires, animals alarm, sensors each hear a different composed clip,
 tick by tick) stays Phase 9, as the demo centerpiece.
 
-O5-O15 strengthen the thesis but are not novelty claims (O5-O7) or are
-optional/secondary (O8-O15, all Phase 9). See `docs/NOVELTY.md` for why
-each is capped at "claim modestly" or "include only if time permits."
+O5-O7 strengthen the thesis but are not novelty claims. O8-O15 are the
+simulation-borne objectives; see `docs/NOVELTY.md` for why each is capped at
+"claim modestly."
+
+### Reclassification of Phase 9 (2026-09-13)
+
+Phase 9 was previously labelled wholly "optional." That labelling was wrong
+and is corrected above. **Eight of the fifteen objectives (O8-O15, carrying
+all four M-contributions and all four F-findings) live in the simulation.**
+If the simulation is optional, then over half the thesis objectives are
+optional, which was never the intent.
+
+Phase 9 is therefore split:
+
+- **9a — Simulation environment: CORE.** The hyperrealistic virtual Tsavo is
+  not a module bolted onto the system; it is the *environment in which the
+  system is exercised end-to-end*. Real covariates drive the world, real
+  composed waveforms reach the sensors, the real trained classifier scores
+  them, and the real fusion/calibration/abstention spine decides. It is what
+  allows the complete alerting behaviour to be demonstrated without either
+  real incident data or deployed hardware.
+- **9b — RL adversary: OPTIONAL.** Genuinely secondary; it stresses 9a
+  rather than enabling it.
 
 ## Additional operational objectives (O16-O24) — engineering additions, not novelty claims
 

@@ -40,3 +40,28 @@ mlflow>=2.13
 pytest>=8.2
 pytest-cov>=5.0
 ruff>=0.4
+
+# --- Simulation engine (Phase 9a — CORE, layer L1) ---
+mesa>=2.3                 # ABM: scheduler, spatial grid, data collector
+numba>=0.59               # JIT on the movement hot loop (S3)
+pyroomacoustics>=0.7      # physically plausible acoustic propagation (S5, M2)
+networkx>=3.2             # alarm-propagation cascade graph (S6, F1)
+SALib>=1.4                # Sobol/Morris sensitivity analysis (S8, O11/F4)
+
+# --- Movement modelling from REAL Movebank telemetry ---
+movingpandas>=0.17        # GPS trajectory handling
+hmmlearn>=0.3             # behavioural-state segmentation -> CRW/SSF parameters
+
+# --- Storage & provenance ---
+duckdb>=0.10              # grid, simulation output, evidence + alert records
+pydantic>=2.6             # Evidence Record schema; provenance non-nullable
+pandera>=0.19             # DataFrame schema contracts
+dvc>=3.48                 # 42GB data versioning + pipeline DAG
+
+# --- Spatial model comparison set ---
+lightgbm>=4.3             # spatial risk comparison
+elapid>=1.0               # MaxEnt — presence-only SDM standard
+rasterstats>=0.19         # zonal statistics onto the 1km grid
+
+# --- Explanation ---
+dice-ml>=0.11             # counterfactuals (N3) — NOT shap, which is attribution

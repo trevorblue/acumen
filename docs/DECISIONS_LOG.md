@@ -870,6 +870,162 @@ a stub).
 
 ---
 
+## 2026-09-14 — Three-tier architecture, simulation promoted to core, tool stack locked
+
+### 1. The architecture is tiered A / B / C, and the tiering is the epistemic argument
+
+**Decision:** Split the system architecture into three tiers rather than one.
+**Tier A** (thesis, buildable now, zero external dependencies), **Tier B**
+(unlocks on partner incident/patrol/audio data), **Tier C** (full field
+deployment). Full spec in [`ARCHITECTURE_TIERS.md`](ARCHITECTURE_TIERS.md).
+
+**Why:** A thesis that blurs "proven", "designed" and "aspirational" invites
+an examiner to doubt all three. Drawing the lines first, and stating which
+claims survive under which data conditions, turns "we could not get poaching
+data" from an apology into a methodological position.
+
+**Key property:** nothing is rebuilt between tiers. The decision core
+(fusion, calibration, abstention, cost, decay, counterfactual) is written once
+in Tier A and is identical in C; only its inputs and deployment location
+change. The inheritance table in `ARCHITECTURE_TIERS.md` is the contract.
+
+### 2. Phase 9 reclassified: the simulation is CORE, not optional
+
+**Decision:** `ROADMAP.md` Phase 9 split into **9a — Simulation environment
+(CORE)** and **9b — RL adversary (optional)**. Objectives O8-O15 moved from
+`9 (optional)` to `9a (core)`.
+
+**Why:** Eight of the fifteen objectives (O8-O15) live in the simulation,
+carrying all four M-contributions and all four F-findings. Labelling Phase 9
+wholly "optional" made over half the thesis optional, which was never the
+intent.
+
+**Reframing:** the hyperrealistic simulation is **not a component of Tier A —
+it is the environment in which Tier A exists.** A virtual Tsavo driven by real
+covariates, populated by real composed audio, exercised by movement-realistic
+agents, inside which the complete alert pipeline runs end to end. An earlier
+architecture draft filed it as "A6, one module among eight"; that was wrong
+and is corrected.
+
+**The through-line:** the simulation changes job three times and never
+disappears — the world (A), then a fitted digital twin (B), then the
+pre-production testbed where new calibrators and thresholds are shadow-tested
+before touching live hardware (C). Building it properly in Tier A is not a
+stopgap for missing data; it is infrastructure the mature system keeps using.
+
+### 3. Simulation validation: all four means are now architectural components
+
+**Gap found and closed.** `NOVELTY.md` specifies four non-data-grounded
+validation means; the first architecture draft implemented only sensitivity
+analysis. Now explicit as layer **L4b**:
+
+1. **Face validity** — exportable scenario playback for expert review (this is
+   why the renderer S9 is a validation component, not decoration)
+2. **Macro-pattern plausibility** — *automated* checks that simulated incidents
+   cluster near water/roads, peak in dry season, avoid ranger posts
+3. **Sensitivity (F4)** — SALib Sobol/Morris
+4. **Internal consistency** — statistical property tests **in CI**: von Mises
+   turning angles, SSF selection ratios, Boids invariants
+
+### 4. Simulation build: headless engine, separate renderer
+
+**Decision:** the simulation engine (S1-S8) never knows the renderer (S9)
+exists. Engine runs headless writing rows to DuckDB; renderer reads one stored
+run and replays it.
+
+**Why:** the failure mode that kills theses is building a real-time animated
+simulator, discovering it runs at 30 ticks/sec when 10 million ticks are
+needed, and having graphics that cannot be turned off. Every scientific ABM
+separates these. Renderer is budgeted in days, not months, and built **last** —
+after L4b validation, so what is shown is known-correct.
+
+**Non-obvious build-order instruction:** fit the movement parameters *before*
+implementing movement. Run HMM state segmentation on the real Movebank lion
+GPS first, extract step-length and turn-angle distributions, *then* write
+CRW/SSF/Boids against those numbers. Building movement first means inventing
+parameters that later have to be defended.
+
+### 5. Tier A needs a database — DuckDB, not PostgreSQL
+
+**Correction.** An earlier draft said Tier A needed no database. Wrong, and
+the simulation is exactly why: an ABM over ~22,000 cells x hundreds of agents
+x thousands of ticks x many runs produces millions of rows that need to be
+*queried*, not dumped to CSV.
+
+**DuckDB** for Tier A — embedded, columnar, serverless, reads Parquet
+natively, spatial extension, zero ops. **PostgreSQL + PostGIS** becomes
+correct at Tier B, where row-level security and audit trails become
+contractual obligations under a data-sharing agreement — not before.
+
+### 6. Model inventory expanded beyond XGBoost
+
+**Why:** XGBoost is correct for static tabular per-cell covariates
+(Grinsztajn et al. 2022, already cited), but one model per task is an
+assertion where an MSc expects a benchmarked set.
+
+Added to the plan:
+- **MaxEnt** (`elapid`) — the presence-only standard in species-distribution
+  modelling. Its absence is the single most likely methodological question
+  from an ecology-side examiner.
+- **LightGBM**, RandomForest, Logistic Regression — spatial comparison set
+- **HMM** (`hmmlearn`) and **LSTM/Transformer** on the **real** 3,619 Movebank
+  lion GPS fixes — currently unused real data
+- Acoustic baselines the dual-backbone must beat: MFCC+SVM, MFCC+RandomForest,
+  small CNN from scratch
+
+**Guardrail recorded — the temporal-model circularity trap:** training an LSTM
+on *simulated incident sequences* teaches it the generator's dynamics, not the
+world's. Sequence models are legitimate only where the sequences are **real**
+(Movebank GPS, acoustic waveforms). The thesis must be explicit about which
+side of that line each model sits on.
+
+### 7. The base-rate argument belongs in Chapter 1
+
+**Finding, not decision.** Gunshot *training* data is abundant (~18,700 real
+recordings); rarity does not affect training at all. It bites at deployment:
+at roughly 2-in-a-million base rate, a 99%-accurate classifier yields ~0.02%
+precision — 99.98% of alerts false.
+
+**Why this matters:** it is the strongest available justification for the
+whole thesis. Every design choice answers that number — the VAD gate collapses
+the denominator ~100x, the spatial branch is a prior, abstention prevents the
+false-positive flood consuming rangers, and calibration is the only thing that
+makes a threshold rational. Rarity is not a problem *for* the thesis; it is
+the reason the thesis is necessary.
+
+**Evaluation consequence:** never report ROC-AUC under this imbalance. Report
+PR-AUC, precision at fixed recall, and **false alarms per sensor per day**.
+
+### 8. Sculley's nine components mapped to Tier A
+
+Tier A addresses all nine components of Sculley et al. (2015) *Hidden
+Technical Debt in Machine Learning Systems*, **seven fully and two at reduced
+scale** (machine resource management, serving infrastructure) appropriate to a
+single-node research system. Note component 9, monitoring: normally the one a
+student cannot demonstrate without a live deployment — **the simulation
+supplies the stream to monitor.** Citation added for Chapter 2.
+
+### 9. `notebooks/resarch.md` contains no ACUMEN material
+
+**Finding.** The 3,906-line research file pasted in this session contains
+**zero** mentions of ACUMEN, Tsavo, poaching or acoustics. It is concatenated
+transcripts from a separate credit-scoring/SACCO project, a production
+fraud-detection architecture walkthrough, and an AI-agency career roadmap.
+
+**Value extracted:** the fraud architecture is structurally near-identical to
+ACUMEN's alert pipeline (risk aggregation = fusion spine; decision engine =
+dual-threshold abstention; case management = ranger dispatch; feedback loop =
+Phase 10 revival). That correspondence is worth citing in Chapter 2 as
+industrial precedent for the operational design, rather than presenting the
+pipeline shape as novel. Two risks it flagged that ACUMEN must address:
+**train/serve skew** (solved here with feature-parity tests, not a feature
+store) and **drift monitoring** (specialised here to calibration drift).
+
+**Status:** file left untracked in `notebooks/`. Not project material; do not
+commit without deciding it belongs.
+
+---
+
 ## How to use this file going forward
 
 Add a new entry (top of the relevant date section, or a new date section)
