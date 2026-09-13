@@ -292,8 +292,8 @@ it is the enclosure the sensing happens inside.**
 flowchart LR
     subgraph L0["📚 L0 — Ground truth (all real)"]
         direction TB
-        D1["33 verified datasets<br/><sub>18,700 gunshot recordings</sub>"]
-        D2["GEE covariate stack<br/><sub>1 km Tsavo grid</sub>"]
+        D1["33 verified audio datasets<br/><sub>18,700 gunshot recordings</sub>"]
+        D2["GEE covariate stack<br/><sub>1 km Tsavo grid — terrain, NDVI,<br/>water, roads, land cover, rainfall</sub>"]
         D3["Movebank telemetry<br/><sub>3,619 real lion fixes</sub>"]
     end
 
@@ -308,9 +308,24 @@ flowchart LR
         W --> MV --> SC --> AL --> AU --> SN
     end
 
-    L0 --> L1
+    subgraph SPAT["🛰 Spatial branch — real covariates, SIMULATED labels"]
+        direction TB
+        ZS["zonal statistics<br/><sub>covariates → 1 km cells</sub>"]
+        SIM["simulated incident labels<br/><sub>flagged evidence_is_real = false</sub>"]
+        XGB["XGBoost risk model<br/><sub>+ LightGBM · RF · MaxEnt baselines</sub>"]
+        RISK["🗺 RISK SURFACE<br/><sub>a calibrated risk value per<br/>1 km cell — the Tsavo risk map</sub>"]
+        ZS --> XGB
+        SIM -.->|"training labels only"| XGB
+        XGB --> RISK
+    end
 
-    SN -->|"Evidence Records"| BUS["📨 L2 — Evidence Bus<br/><sub>one schema, every modality<br/>provenance non-nullable</sub>"]
+    D1 --> L1
+    D3 --> L1
+    D2 --> L1
+    D2 --> SPAT
+
+    SN -->|"p_acoustic, c_acoustic"| BUS["📨 L2 — Evidence Bus<br/><sub>one schema, every modality<br/>provenance non-nullable</sub>"]
+    RISK -->|"p_spatial, c_spatial<br/>(cell lookup)"| BUS
 
     subgraph L3["⚖️ L3 — Decision core (identical code in Tier C)"]
         direction TB
@@ -323,13 +338,34 @@ flowchart LR
     X --> AB["🤷 ABSTAIN"]
     X --> N["✓ NO_ALERT"]
 
+    RISK -.->|"rendered"| UI["🖥 L6 console<br/><sub>risk map · scenario playback<br/>alert inspector · calibration</sub>"]
+    X -.-> UI
+
     style L1 fill:#c05621,color:#fff
+    style SPAT fill:#4a5568,color:#fff
+    style RISK fill:#276749,color:#fff
     style BUS fill:#2b6cb0,color:#fff
     style L3 fill:#2b6cb0,color:#fff
     style AB fill:#c05621,color:#fff
 ```
 
-Three things that diagram is saying:
+> [!NOTE]
+> **Where the risk map lives.** The spatial branch is *not* inside the
+> simulation. The same real covariate grid feeds both: the simulation uses it
+> to drive terrain, movement and acoustic attenuation, while the spatial
+> branch runs zonal statistics over it and trains a risk model on top. The
+> output is the **risk surface** — one value per 1 km cell, the coloured Tsavo
+> risk map that Phase 3 delivers. At decision time the fusion layer looks up
+> `p_spatial` for the cell an acoustic detection came from.
+>
+> The dotted arrow matters: **simulated incident labels touch the risk model
+> during training only.** They never enter the Evidence Bus, and every
+> downstream record carries `evidence_is_real = false` for anything resting on
+> them. This is why the risk map is an *illustrative* product in Tier A and
+> becomes a *validated* one only in Tier B, when real incident records replace
+> that dotted input.
+
+Four things that diagram is saying:
 
 1. **The sensors sit inside the simulation, and they run the real model.** A
    virtual sensor receives a physically-composed real waveform, not a boolean,
@@ -337,7 +373,12 @@ Three things that diagram is saying:
    acoustic branch is never simulated; only the *delivery of audio to it* is.
 2. **Everything right of the Evidence Bus is tier-invariant.** Moving to
    physical hardware swaps what feeds L2 and changes nothing downstream.
-3. **Calibration visibly corrects overconfidence.** In the worked example a
+3. **Two modalities, two provenance classes, one decision.** The acoustic path
+   is real end to end. The spatial path has real covariates but simulated
+   labels, so the risk surface it produces is illustrative. Fusion combines
+   them *while keeping that distinction attached to every record*, which is
+   what the missingness mask `m` and the provenance fields exist for.
+4. **Calibration visibly corrects overconfidence.** In the worked example a
    raw fused score of 0.71 becomes a calibrated 0.58, which lands *between*
    the thresholds and produces `ABSTAIN` — the outcome a thresholded
    classifier cannot produce.
