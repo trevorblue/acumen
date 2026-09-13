@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1420 880" width="1420" height="880" role="img" aria-label="ACUMEN Tier A system architecture">
+<defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#A2968B"/></marker>
+</defs>
+<rect width="1420" height="880" fill="#FBF8F4"/>
+<text x="48" y="52" font-family="Optima, Candara, Gill Sans, Avenir, Segoe UI, sans-serif" font-size="26" fill="#1A1613" text-anchor="start" font-weight="600" letter-spacing="4">ACUMEN</text>
+<text x="48" y="74" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#655B53" text-anchor="start" font-weight="normal" letter-spacing="1.2">TIER A SYSTEM ARCHITECTURE  ·  the thesis system, buildable today</text>
+<text x="1372" y="52" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#4A7C47" text-anchor="end" font-weight="normal" letter-spacing="0">real data</text>
+<text x="1372" y="68" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#8F7312" text-anchor="end" font-weight="normal" letter-spacing="0">simulated / flagged</text>
+<text x="1372" y="84" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#35665F" text-anchor="end" font-weight="normal" letter-spacing="0">tier-invariant core</text>
+<line x1="48" y1="98" x2="1372" y2="98" stroke="#E2DAD0" stroke-width="1"/>
+<text x="48" y="128" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#4A7C47" text-anchor="start" font-weight="normal" letter-spacing="1.6">L0 · GROUND TRUTH</text>
+<rect x="48" y="140" width="250" height="86" rx="3" fill="#FFFFFF" stroke="#E2DAD0" stroke-width="1"/>
+<rect x="48" y="140" width="3.5" height="86" rx="1.5" fill="#4A7C47"/>
+<text x="64" y="163" font-family="Optima, Candara, Gill Sans, Avenir, Segoe UI, sans-serif" font-size="14.5" font-weight="600" fill="#1A1613">33 real datasets</text>
+<text x="64" y="182" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">18,700 gunshot recordings</text>
+<text x="64" y="197" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">GEE covariate stack, 1 km grid</text>
+<text x="64" y="212" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">3,619 Movebank lion GPS fixes</text>
+<rect x="48" y="238" width="250" height="62" rx="3" fill="#FFFFFF" stroke="#E2DAD0" stroke-width="1"/>
+<rect x="48" y="238" width="3.5" height="62" rx="1.5" fill="#4A7C47"/>
+<text x="64" y="261" font-family="Optima, Candara, Gill Sans, Avenir, Segoe UI, sans-serif" font-size="14.5" font-weight="600" fill="#1A1613">DVC</text>
+<text x="64" y="280" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">content-hashed, pipeline DAG</text>
+<text x="64" y="295" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">reproducible on a clean machine</text>
+<rect x="330" y="118" width="610" height="470" rx="6" fill="none" stroke="#8F7312" stroke-width="1.6" stroke-dasharray="7 5"/>
+<rect x="330" y="118" width="238" height="26" rx="3" fill="#8F7312"/>
+<text x="342" y="136" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#FBF8F4" text-anchor="start" font-weight="700" letter-spacing="1.4">L1 · THE VIRTUAL TSAVO</text>
+<text x="928" y="136" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#8F7312" text-anchor="end" font-weight="normal" letter-spacing="0">Phase 9a · CORE</text>
+<rect x="352" y="164" width="268" height="84" rx="3" fill="#FFFFFF" stroke="#E2DAD0" stroke-width="1"/>
+<rect x="352" y="164" width="3.5" height="84" rx="1.5" fill="#4A7C47"/>
+<text x="368" y="187" font-family="Optima, Candara, Gill Sans, Avenir, Segoe UI, sans-serif" font-size="14.5" font-weight="600" fill="#1A1613">World state  (S1)</text>
+<text x="368" y="206" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">1 km grid, REAL covariates</text>
+<text x="368" y="221" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">elevation, slope, NDVI, water,</text>
+<text x="368" y="236" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">roads, land cover, season</text>
+<rect x="640" y="164" width="268" height="84" rx="3" fill="#FFFFFF" stroke="#E2DAD0" stroke-width="1"/>
+<rect x="640" y="164" width="3.5" height="84" rx="1.5" fill="#4A7C47"/>
+<text x="656" y="187" font-family="Optima, Candara, Gill Sans, Avenir, Segoe UI, sans-serif" font-size="14.5" font-weight="600" fill="#1A1613">Movement engine  (S3)  M3</text>
+<text x="656" y="206" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">CRW von Mises + SSF logit + Boids</text>
+<text x="656" y="221" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">parameters FITTED from real</text>
+<text x="656" y="236" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">lion telemetry, not invented</text>
+<rect x="352" y="264" width="268" height="84" rx="3" fill="#FFFFFF" stroke="#E2DAD0" stroke-width="1"/>
+<rect x="352" y="264" width="3.5" height="84" rx="1.5" fill="#8F7312"/>
+<text x="368" y="287" font-family="Optima, Candara, Gill Sans, Avenir, Segoe UI, sans-serif" font-size="14.5" font-weight="600" fill="#1A1613">Scenario generator  (S4)  M1</text>
+<text x="368" y="306" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">covariate-weighted entry points</text>
+<text x="368" y="321" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">and routes, not uniform random</text>
+<text x="368" y="336" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">seeded, reproducible</text>
+<rect x="640" y="264" width="268" height="84" rx="3" fill="#FFFFFF" stroke="#E2DAD0" stroke-width="1"/>
+<rect x="640" y="264" width="3.5" height="84" rx="1.5" fill="#8F7312"/>
+<text x="656" y="287" font-family="Optima, Candara, Gill Sans, Avenir, Segoe UI, sans-serif" font-size="14.5" font-weight="600" fill="#1A1613">Alarm propagation  (S6)  F1</text>
+<text x="656" y="306" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">threshold cascade: hear, flee, call</text>
+<text x="656" y="321" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">produces the SECOND signal</text>
+<text x="656" y="336" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">that lead time depends on</text>
+<rect x="352" y="364" width="556" height="92" rx="3" fill="#FFFFFF" stroke="#E2DAD0" stroke-width="1"/>
+<rect x="352" y="364" width="3.5" height="92" rx="1.5" fill="#4A7C47"/>
+<text x="368" y="387" font-family="Optima, Candara, Gill Sans, Avenir, Segoe UI, sans-serif" font-size="14.5" font-weight="600" fill="#1A1613">Acoustic propagation  (S5)  M2</text>
+<text x="368" y="406" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">a REAL gunshot waveform, attenuated by distance, air absorption, terrain occlusion from the real DEM,</text>
+<text x="368" y="421" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">and vegetation; mixed with REAL Kenyan ambience and REAL alarm calls</text>
+<text x="368" y="436" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">each sensor receives its own physically plausible waveform, never a boolean</text>
+<rect x="352" y="472" width="556" height="86" rx="3" fill="#FFFFFF" stroke="#E2DAD0" stroke-width="1"/>
+<rect x="352" y="472" width="3.5" height="86" rx="1.5" fill="#4A7C47"/>
+<text x="368" y="495" font-family="Optima, Candara, Gill Sans, Avenir, Segoe UI, sans-serif" font-size="14.5" font-weight="600" fill="#1A1613">Virtual sensors  (S7)</text>
+<text x="368" y="514" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">static nodes, configurable placement  (the sweep IS F2)</text>
+<text x="368" y="529" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">each runs the REAL trained YAMNet + BirdNET model on that audio</text>
+<text x="368" y="544" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">emits real Evidence Records into the same bus Tier C uses</text>
+<path d="M 298 183 L 346 183" stroke="#A2968B" stroke-width="1.4" fill="none" marker-end="url(#ah)"/>
+<text x="304" y="176" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5" fill="#A2968B" text-anchor="start" font-weight="normal" letter-spacing="0">loads</text>
+<line x1="940" y1="500" x2="964" y2="500" stroke="#35665F" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="954" y="492" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#35665F" text-anchor="start" font-weight="normal" letter-spacing="0">Evidence Records</text>
+<rect x="972" y="140" width="400" height="74" rx="3" fill="#FFFFFF" stroke="#E2DAD0" stroke-width="1"/>
+<rect x="972" y="140" width="3.5" height="74" rx="1.5" fill="#35665F"/>
+<text x="988" y="163" font-family="Optima, Candara, Gill Sans, Avenir, Segoe UI, sans-serif" font-size="14.5" font-weight="600" fill="#1A1613">L2 · Evidence Bus</text>
+<text x="988" y="182" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">one modality-agnostic schema (Pydantic)</text>
+<text x="988" y="197" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">provenance fields non-nullable, CI-enforced</text>
+<rect x="958" y="232" width="414" height="286" rx="6" fill="none" stroke="#35665F" stroke-width="1.6"/>
+<rect x="958" y="232" width="300" height="26" rx="3" fill="#35665F"/>
+<text x="970" y="250" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#FBF8F4" text-anchor="start" font-weight="700" letter-spacing="1.4">L3 · DECISION CORE</text>
+<text x="1360" y="250" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#35665F" text-anchor="end" font-weight="normal" letter-spacing="0">identical in Tier C</text>
+<rect x="972" y="270" width="400" height="40" rx="2" fill="#FFFFFF" stroke="#E2DAD0" stroke-width="1"/>
+<rect x="972" y="270" width="3.5" height="40" rx="1.5" fill="#35665F"/>
+<text x="988" y="293" font-family="Optima, Candara, Gill Sans, Avenir, Segoe UI, sans-serif" font-size="14.5" font-weight="600" fill="#1A1613">Fuse</text>
+<text x="1092" y="295" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#655B53" text-anchor="start" font-weight="normal" letter-spacing="0">g(p_a, c_a, p_s, c_s, m)   m = missingness mask</text>
+<path d="M 1172 310 L 1172 318" stroke="#A2968B" stroke-width="1.2" marker-end="url(#ah)"/>
+<rect x="972" y="318" width="400" height="40" rx="2" fill="#FFFFFF" stroke="#E2DAD0" stroke-width="1"/>
+<rect x="972" y="318" width="3.5" height="40" rx="1.5" fill="#35665F"/>
+<text x="988" y="341" font-family="Optima, Candara, Gill Sans, Avenir, Segoe UI, sans-serif" font-size="14.5" font-weight="600" fill="#1A1613">Calibrate</text>
+<text x="1092" y="343" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#655B53" text-anchor="start" font-weight="normal" letter-spacing="0">Platt / isotonic / conformal   versioned separately</text>
+<path d="M 1172 358 L 1172 366" stroke="#A2968B" stroke-width="1.2" marker-end="url(#ah)"/>
+<rect x="972" y="366" width="400" height="40" rx="2" fill="#FFFFFF" stroke="#E2DAD0" stroke-width="1"/>
+<rect x="972" y="366" width="3.5" height="40" rx="1.5" fill="#35665F"/>
+<text x="988" y="389" font-family="Optima, Candara, Gill Sans, Avenir, Segoe UI, sans-serif" font-size="14.5" font-weight="600" fill="#1A1613">Abstain</text>
+<text x="1092" y="391" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#655B53" text-anchor="start" font-weight="normal" letter-spacing="0">tau_l &lt; tau_u  -&gt;  ALERT / ABSTAIN / NO_ALERT</text>
+<path d="M 1172 406 L 1172 414" stroke="#A2968B" stroke-width="1.2" marker-end="url(#ah)"/>
+<rect x="972" y="414" width="400" height="40" rx="2" fill="#FFFFFF" stroke="#E2DAD0" stroke-width="1"/>
+<rect x="972" y="414" width="3.5" height="40" rx="1.5" fill="#35665F"/>
+<text x="988" y="437" font-family="Optima, Candara, Gill Sans, Avenir, Segoe UI, sans-serif" font-size="14.5" font-weight="600" fill="#1A1613">Cost + decay</text>
+<text x="1092" y="439" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#655B53" text-anchor="start" font-weight="normal" letter-spacing="0">argmin expected cost   confidence decays with age</text>
+<path d="M 1172 454 L 1172 462" stroke="#A2968B" stroke-width="1.2" marker-end="url(#ah)"/>
+<rect x="972" y="462" width="400" height="40" rx="2" fill="#FFFFFF" stroke="#E2DAD0" stroke-width="1"/>
+<rect x="972" y="462" width="3.5" height="40" rx="1.5" fill="#35665F"/>
+<text x="988" y="485" font-family="Optima, Candara, Gill Sans, Avenir, Segoe UI, sans-serif" font-size="14.5" font-weight="600" fill="#1A1613">Explain</text>
+<text x="1092" y="487" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#655B53" text-anchor="start" font-weight="normal" letter-spacing="0">DiCE minimal-change counterfactual, at decision time</text>
+<rect x="972" y="540" width="120" height="34" rx="17" fill="none" stroke="#B04A22" stroke-width="1.4"/>
+<text x="1032" y="562" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#B04A22" text-anchor="middle" font-weight="600" letter-spacing="1.2">ALERT</text>
+<rect x="1112" y="540" width="120" height="34" rx="17" fill="none" stroke="#8F7312" stroke-width="1.4"/>
+<text x="1172" y="562" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#8F7312" text-anchor="middle" font-weight="600" letter-spacing="1.2">ABSTAIN</text>
+<rect x="1252" y="540" width="120" height="34" rx="17" fill="none" stroke="#A2968B" stroke-width="1.4"/>
+<text x="1312" y="562" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" fill="#A2968B" text-anchor="middle" font-weight="600" letter-spacing="1.2">NO_ALERT</text>
+<path d="M 1172 518 L 1172 532" stroke="#A2968B" stroke-width="1.2" marker-end="url(#ah)"/>
+<text x="48" y="348" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#7E5281" text-anchor="start" font-weight="normal" letter-spacing="1.6">L4 · EVALUATION</text>
+<rect x="48" y="360" width="250" height="96" rx="3" fill="#FFFFFF" stroke="#E2DAD0" stroke-width="1"/>
+<rect x="48" y="360" width="3.5" height="96" rx="1.5" fill="#7E5281"/>
+<text x="64" y="383" font-family="Optima, Candara, Gill Sans, Avenir, Segoe UI, sans-serif" font-size="14.5" font-weight="600" fill="#1A1613">Metrics</text>
+<text x="64" y="402" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">lead time L_i, recall at horizon</text>
+<text x="64" y="417" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">PR-AUC, Brier, ECE</text>
+<text x="64" y="432" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">ablations R1 cross-region,</text>
+<text x="64" y="447" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">R3 dual-backbone</text>
+<text x="48" y="486" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#7E5281" text-anchor="start" font-weight="normal" letter-spacing="1.6">L4b · SIMULATION VALIDATION</text>
+<rect x="48" y="498" width="250" height="112" rx="3" fill="#FFFFFF" stroke="#E2DAD0" stroke-width="1"/>
+<rect x="48" y="498" width="3.5" height="112" rx="1.5" fill="#7E5281"/>
+<text x="64" y="521" font-family="Optima, Candara, Gill Sans, Avenir, Segoe UI, sans-serif" font-size="14.5" font-weight="600" fill="#1A1613">Four non-data-grounded means</text>
+<text x="64" y="540" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">1  face validity (expert review)</text>
+<text x="64" y="555" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">2  macro-pattern plausibility</text>
+<text x="64" y="570" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">3  sensitivity, SALib Sobol</text>
+<text x="64" y="585" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">4  internal consistency, in CI</text>
+<path d="M 635 588 L 466.5 588 L 466.5 408 L 298 408" stroke="#7E5281" stroke-width="1.4" fill="none" stroke-dasharray="4 4" marker-end="url(#ah)"/>
+<line x1="48" y1="648" x2="1372" y2="648" stroke="#E2DAD0" stroke-width="1"/>
+<text x="48" y="678" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53" text-anchor="start" font-weight="normal" letter-spacing="1.6">L5 · PERSISTENCE AND OPS</text>
+<rect x="48" y="690" width="304" height="74" rx="3" fill="#FFFFFF" stroke="#E2DAD0" stroke-width="1"/>
+<rect x="48" y="690" width="3.5" height="74" rx="1.5" fill="#655B53"/>
+<text x="64" y="713" font-family="Optima, Candara, Gill Sans, Avenir, Segoe UI, sans-serif" font-size="14.5" font-weight="600" fill="#1A1613">DuckDB</text>
+<text x="64" y="732" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">grid, simulation output,</text>
+<text x="64" y="747" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">evidence and alert records</text>
+<rect x="388" y="690" width="304" height="74" rx="3" fill="#FFFFFF" stroke="#E2DAD0" stroke-width="1"/>
+<rect x="388" y="690" width="3.5" height="74" rx="1.5" fill="#655B53"/>
+<text x="404" y="713" font-family="Optima, Candara, Gill Sans, Avenir, Segoe UI, sans-serif" font-size="14.5" font-weight="600" fill="#1A1613">MLflow</text>
+<text x="404" y="732" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">runs, params, metrics;</text>
+<text x="404" y="747" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">model and calibrator separate</text>
+<rect x="728" y="690" width="304" height="74" rx="3" fill="#FFFFFF" stroke="#E2DAD0" stroke-width="1"/>
+<rect x="728" y="690" width="3.5" height="74" rx="1.5" fill="#655B53"/>
+<text x="744" y="713" font-family="Optima, Candara, Gill Sans, Avenir, Segoe UI, sans-serif" font-size="14.5" font-weight="600" fill="#1A1613">Docker + CI</text>
+<text x="744" y="732" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">reproducible env; the</text>
+<text x="744" y="747" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">circularity gate fails the build</text>
+<rect x="1068" y="690" width="304" height="74" rx="3" fill="#FFFFFF" stroke="#E2DAD0" stroke-width="1"/>
+<rect x="1068" y="690" width="3.5" height="74" rx="1.5" fill="#655B53"/>
+<text x="1084" y="713" font-family="Optima, Candara, Gill Sans, Avenir, Segoe UI, sans-serif" font-size="14.5" font-weight="600" fill="#1A1613">Monitoring</text>
+<text x="1084" y="732" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">rolling ECE + abstention rate</text>
+<text x="1084" y="747" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53">over the simulated stream</text>
+<text x="48" y="804" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53" text-anchor="start" font-weight="normal" letter-spacing="1.6">L6 · INTERFACE</text>
+<rect x="48" y="816" width="1324" height="40" rx="2" fill="#FFFFFF" stroke="#E2DAD0" stroke-width="1"/>
+<rect x="48" y="816" width="3.5" height="40" rx="1.5" fill="#B04A22"/>
+<text x="64" y="839" font-family="Optima, Candara, Gill Sans, Avenir, Segoe UI, sans-serif" font-size="14.5" font-weight="600" fill="#1A1613">Streamlit console</text>
+<text x="230" y="841" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#655B53" text-anchor="start" font-weight="normal" letter-spacing="0">scenario playback  ·  risk map  ·  alert inspector  ·  calibration diagnostics   (the renderer reads a stored run; it computes nothing)</text>
+</svg>

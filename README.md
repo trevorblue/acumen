@@ -1,525 +1,225 @@
-<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
+  <img alt="ACUMEN. Acoustic-Covariate Unified Monitoring for Ecological Networks. Tsavo, Kenya." src="docs/assets/banner-light.svg">
+</picture>
 
-# ACUMEN
+Most wildlife-threat alerting systems report a number and leave you to guess
+how much to trust it. ACUMEN reports a number, states how much that number
+should be trusted, and declines to answer when the evidence does not support
+one.
 
-**A calibrated, abstaining multimodal framework for honest wildlife-threat alerting**
-*Tsavo ecosystem, Kenya — MSc thesis project*
-
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](requirements.txt)
-[![Status](https://img.shields.io/badge/status-research%20prototype-orange.svg)](docs/ROADMAP.md)
-[![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF.svg?logo=github-actions&logoColor=white)](.github/workflows/ci.yml)
-
-[Overview](#overview) ·
-[Architecture](#architecture) ·
-[Contributions](#contributions) ·
-[Getting started](#getting-started) ·
-[Data](#data) ·
-[Data we need](#what-would-close-the-validation-gap) ·
-[Docs](#documentation)
-
-</div>
+That third behaviour is the point of the project.
 
 ---
 
-## Overview
+## The premise
 
-ACUMEN fuses acoustic gunshot/wildlife-call detection with spatial risk
-covariates to alert rangers to likely poaching threats in Tsavo.
+A ranger force is the binding constraint on response. In Tsavo that force is
+small and the area is roughly 22,000 km². An alert that cannot be trusted is
+operationally worse than no alert at all, because it spends the one resource
+that is already scarce.
 
-> [!IMPORTANT]
-> **ACUMEN does not claim to detect real poaching.** Georeferenced incident
-> records are withheld for operational security, so no real answer key
-> exists to validate a spatial predictor against. Its claim is narrower and
-> fully provable: **it is honest about its own uncertainty.** When it says
-> "80% threat," it is empirically right about 80% of the time. When
-> evidence is thin, it says so and abstains instead of guessing.
-
-Two evidence branches feed a single calibrated decision:
-
-| | Acoustic branch | Spatial branch |
-|---|---|---|
-| Inputs | Public gunshot, vehicle, and wildlife-call recordings | Google Earth Engine covariates — NDVI, terrain, water, roads, fire, population density |
-| Labels | Real | **Simulated and clearly flagged** — real incident data doesn't exist for this project |
-| What it proves | "This classifier detects gunshots" | "This pipeline runs and behaves honestly under stated assumptions" |
-| What it does **not** prove | — | "This predicts real poaching risk" |
-
-That asymmetry is deliberate, not a shortcut. It's the reason the whole
-project is designed the way it is — see [Why this design](#why-this-design)
-below, and [`docs/NOVELTY.md`](docs/NOVELTY.md) for the full reasoning.
-
-### Where to start
-
-| If you're… | Read this first |
-|---|---|
-| An examiner or reviewer | [`docs/NOVELTY.md`](docs/NOVELTY.md) — what's claimed, what's explicitly not, and why |
-| An engineer picking up the code | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [docs/ARCHITECTURE_TIERS.md](docs/ARCHITECTURE_TIERS.md) → [`CONTRIBUTING.md`](CONTRIBUTING.md) → the module stubs |
-| A data holder (KWS, conservancy, researcher) | [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) — what data would upgrade which claim, and in what format |
-| Wondering how a decision was reached | [`docs/DECISIONS_LOG.md`](docs/DECISIONS_LOG.md) — every methodological question, with reasoning |
-| Here for the research contribution | [`ACUMEN_Findings_Convergence_Report.md`](ACUMEN_Findings_Convergence_Report.md) → [`docs/PUBLICATION_STRATEGY.md`](docs/PUBLICATION_STRATEGY.md) |
-
-## Why this design
-
-Training and evaluating a model against labels you invented yourself is
-**circular evaluation**: it always scores well, and that score means
-nothing. The original framing of this project — "an AI system that detects
-poaching" — collapsed under that problem, because the only labels available
-for the spatial half are simulated.
-
-The fix isn't better modeling; it's a narrower, honest claim. ACUMEN
-doesn't claim to know *where poaching happens* — it claims to know *how
-confident it should be*, a property fully demonstrable on data that
-actually exists. Every module boundary, the mandatory `source` /
-`label_source` fields on every record, and the calibration discipline in
-this codebase exist to make that claim mechanically enforceable, not just
-asserted in a paper.
-
-> *"Did I, at any point, make up the answer I'm now checking against?"*
-> If yes, it's rigged — get real answers, or relabel the claim as an
-> openly simulated what-if. If no, the answer came from outside you, and
-> passing the test means something. Every module here is built to make
-> that question easy to answer.
-
-## Architecture
-
-```mermaid
-flowchart LR
-    subgraph ACOUSTIC["🎙 Acoustic — real data"]
-        direction TB
-        A1[YAMNet + BirdNET] --> A2["p_acoustic, c_acoustic"]
-    end
-
-    subgraph SPATIAL["🛰 Spatial — real covariates, simulated labels"]
-        direction TB
-        S1[GEE covariates] --> S2[XGBoost risk model] --> S3["p_spatial, c_spatial"]
-    end
-
-    A2 --> FUS
-    S3 --> FUS
-
-    subgraph FUS["⚖️ Fusion spine"]
-        direction TB
-        F1["calibrate(g(...))"] --> F2["abstain if murky"]
-    end
-
-    FUS --> ALERT["📦 Alert object"]
-    ALERT --> COST[cost.py]
-    ALERT --> DECAY[decay.py]
-    ALERT --> CF[counterfactual.py]
-    ALERT --> LT[leadtime.py]
-    ALERT --> UI["🖥 dashboard.py"]
-
-    style FUS fill:#2b6cb0,color:#fff
-    style ALERT fill:#c05621,color:#fff
-```
-
-Full diagram, the alert-object schema, and the build-order rules that keep
-every module honest: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
-
-### The decision the system is actually built to make
-
-Most alerting systems have two outcomes. ACUMEN has three — and the third
-one is the point:
-
-```mermaid
-flowchart TD
-    P["p_calibrated<br/><sub>calibrated confidence</sub>"] --> Q{"Is the evidence<br/>strong enough<br/>either way?"}
-
-    Q -->|"confident threat"| A["🚨 ALERT<br/><sub>act on this</sub>"]
-    Q -->|"confident all-clear"| N["✓ NO_ALERT<br/><sub>stand down</sub>"]
-    Q -->|"murky middle"| AB["🤷 ABSTAIN<br/><sub>says so, rather than<br/>spending ranger trust<br/>on a guess</sub>"]
-
-    A --> EX["every outcome carries a counterfactual:<br/><sub>'if X were different, this would have flipped'</sub>"]
-    N --> EX
-    AB --> EX
-
-    style AB fill:#c05621,color:#fff
-    style A fill:#9b2c2c,color:#fff
-    style N fill:#276749,color:#fff
-```
-
-A system that always answers is easy to build and easy to distrust. False
-alarms are what make rangers stop responding, so a system that knows when
-to stay quiet is worth more in the field than one with a marginally better
-accuracy score.
-
-### The alert object
-
-Every module downstream of the fusion spine reads and writes this one
-contract. It is fixed early and never broken — later phases only add
-fields, never remove or repurpose them:
-
-```jsonc
-{
-  "alert_id": "str",
-  "zone_id": "str",
-  "timestamp": "datetime",
-  "p_acoustic": 0.0,
-  "p_spatial": 0.0,
-  "m_missing": "str | null",     // which modality is missing/unreliable
-  "p_calibrated": 0.0,           // after fusion + calibration
-  "confidence_interval": [0.0, 0.0],
-  "action": "ALERT | NO_ALERT | ABSTAIN",
-  "species": "str",              // drives cost weighting
-  "cost_flag": "str",
-  "age_minutes": 0.0,
-  "p_decayed": 0.0,              // confidence after time-decay
-  "counterfactuals": [],
-  "evidence_is_real": false      // true only if the spatial label_source is REAL
-}
-```
-
-`source`, `label_source`, and `evidence_is_real` are **non-negotiable
-fields**. They are what keeps real and simulated evidence traceable end to
-end — the mechanical enforcement of the project's central honesty rule. No
-module may drop them.
-
-### Confidence doesn't stay still
-
-An alert from forty minutes ago is not the same evidence as one from forty
-seconds ago. Confidence decays with age, and a stale alert is
-down-weighted rather than silently treated as current:
-
-```mermaid
-stateDiagram-v2
-    [*] --> Fresh: detection fires
-    Fresh --> Aging: time passes
-    Aging --> Stale: p_decayed falls below threshold
-    Stale --> [*]: dropped from the active picture
-
-    Fresh --> Confirmed: corroborated by a second modality
-    Aging --> Confirmed: corroborated by a second modality
-    Confirmed --> [*]: acted on
-
-    note right of Aging
-        p_decayed = decay(p_calibrated, age_minutes)
-    end note
-```
-
-### What happens when a shot is fired
-
-```mermaid
-sequenceDiagram
-    participant P as Poacher
-    participant S as Acoustic sensor
-    participant AC as Acoustic branch
-    participant SP as Spatial branch
-    participant F as Fusion spine
-    participant R as Ranger
-
-    P->>S: gunshot
-    S->>AC: audio clip (ambience + shot, attenuated)
-    AC->>F: p_acoustic, c_acoustic
-    SP->>F: p_spatial, c_spatial (zone covariates)
-    Note over F: fuse → calibrate → threshold
-    alt confident
-        F->>R: alert + counterfactual + cost flag
-        Note over R: lead time = t_alert − t_shot
-    else murky
-        F-->>R: ABSTAIN (logged, not surfaced as a threat)
-    end
-```
-
-## Contributions
-
-Locked 2026-09-07 after a multi-advisor convergence on what simulation is
-and isn't allowed to claim — full debate record at
-[`ACUMEN_Findings_Convergence_Report.md`](ACUMEN_Findings_Convergence_Report.md).
-The rule that settled it: *a simulation finding is real when it measures
-how the method behaves; it is not a finding when it claims how the world
-is.*
-
-| Tier | Count | Examples |
-|---|---|---|
-| Core novelty | 3 | Modality-aware calibrated abstaining fusion · lead-time evaluation metric · counterfactual "what-if" alert explanations |
-| Supporting (own, not novel) | 3 | Cost-aware alerting · temporal confidence decay · dual-backbone ablation |
-| Simulation findings (locked) | 4 | Alarm-propagation effect on lead time · sensor placement · multi-poacher load · sensitivity analysis |
-| Methodology contributions | 4 | Covariate-weighted scenario generation · audio-grounded simulation · CRW+SSF+Boids movement model · counterfactuals in dynamic settings |
-
-Exact claim wording, what's explicitly excluded (agent realism, real
-poaching prediction, real Tsavo lead-time), the formulas and citations
-behind the simulation mathematics, and why quantum computing doesn't fit
-here: [`docs/NOVELTY.md`](docs/NOVELTY.md).
-
-## Repository structure
-
-<details>
-<summary>Full directory tree</summary>
+The arithmetic is unforgiving. Suppose fifty sensors record continuously in
+three-second windows. That is 1.44 million windows a day. Across the whole
+park there might be three real gunshot detections in that time, a base rate
+of roughly two in a million. Now deploy a classifier that is 99% accurate:
 
 ```
-acumen/
-├── core.py                  # central controller — runs the pipeline end-to-end
-├── dashboard.py              # Streamlit 4-panel dashboard
-├── config.yaml                # every threshold/path/research-choice, nothing hard-coded
-├── requirements.txt
-├── pyproject.toml             # ruff + pytest config
-│
-├── data/
-│   ├── acoustic/               # raw audio, gitignored — see docs/DATA_SOURCES.md
-│   ├── spatial/                 # GEE exports, gitignored
-│   └── simulated/                # simulated incident labels, clearly separated
-│
-├── acoustic/                   # real data
-│   ├── ingest.py                  # load + tag with `source` (anti-shortcut)
-│   ├── train.py                    # fine-tune YAMNet / BirdNET
-│   ├── predict.py                   # -> p_acoustic, c_acoustic
-│   └── ablation.py                   # dual-backbone vs single-backbone
-│
-├── spatial/                    # simulated labels, real covariates
-│   ├── extract.py                 # GEE covariates into a Tsavo grid
-│   ├── simulate.py                 # simulated incidents — see its docstring
-│   ├── train.py                     # XGBoost risk model
-│   └── predict.py                    # -> p_spatial, c_spatial
-│
-├── fusion/                     # the spine
-│   ├── fuse.py                    # g(p_audio, p_spatial, c_audio, c_spatial, m)
-│   ├── calibrate.py                 # conformal / Platt / isotonic
-│   ├── abstain.py                    # murky-middle -> ABSTAIN
-│   ├── cost.py                        # cost-aware alerting
-│   └── decay.py                        # confidence decay
-│
-├── explain/
-│   └── counterfactual.py       # SHAP + minimal-perturbation search
-│
-├── evaluate/
-│   ├── metrics.py                # ECE, Brier, reliability, coverage
-│   ├── leadtime.py                 # the lead-time metric
-│   └── ablation_table.py            # one-change-at-a-time ablation table
-│
-├── agents/                     # optional, later phase
-│   ├── environment.py             # frozen before evaluation
-│   └── rl_agent.py                  # adaptive adversary
-│
-├── tests/                      # contract tests (schema + honesty guards)
-├── notebooks/                  # exploratory work — never the source of truth
-├── outputs/                    # models, figures, logs — gitignored
-│
-├── docs/                       # see Documentation below
-├── CONTRIBUTING.md
-├── CITATION.cff
-└── .github/                     # CI workflow + issue/PR templates
+true positives   =        3 × 0.99   ≈       3
+false positives  = 1,440,000 × 0.01  =  14,400
+
+precision = 3 / 14,403 ≈ 0.02%
 ```
 
-</details>
+Ninety-nine point nine eight percent of its alerts are wrong. A 99% accurate
+model is operationally worthless here, and reporting its accuracy would be a
+form of lying.
 
-## Getting started
+So ACUMEN optimises for something else. Its confidence is calibrated, meaning
+that when it says 0.8 it is empirically right about 80% of the time. When the
+fused evidence lands in an ambiguous band it returns `ABSTAIN` rather than
+guessing, and it says what would have to change for it to commit. Rarity is
+not an obstacle this project works around. It is the reason the project needs
+to exist.
+
+## What it decides
+
+Every observation resolves to one of three outcomes, never to a bare score.
+
+| Outcome | When | What the ranger gets |
+|:--|:--|:--|
+| `ALERT` | calibrated probability above the upper threshold, and the expected cost of dispatch is justified | location, calibrated probability, contributing sensors, and the counterfactual |
+| `ABSTAIN` | probability falls between the thresholds | nothing is paged; the item is watch-listed and a corroboration window opens |
+| `NO_ALERT` | probability below the lower threshold | nothing |
+
+An `ABSTAIN` is not a failure state. It is the honest answer to ambiguous
+evidence, and it is the only one of the three that a conventional thresholded
+classifier cannot produce.
+
+## The system
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-tier-a-dark.svg">
+  <img alt="ACUMEN Tier A system architecture" src="docs/assets/architecture-tier-a-light.svg">
+</picture>
+
+Three things in that diagram are worth pointing at.
+
+**The simulation is the enclosure, not a box in the pipeline.** Layer L1 is a
+virtual Tsavo: a 1 km grid carrying real terrain and vegetation covariates,
+agents whose movement parameters are fitted from real lion telemetry rather
+than invented, and an acoustic engine that attenuates a real gunshot waveform
+by distance, air absorption, terrain occlusion and vegetation before mixing it
+with real Kenyan ambience. Sensors inside it receive audio, not booleans, and
+run the real trained classifier on it.
+
+**Everything to the right of the Evidence Bus is tier-invariant.** The fusion,
+calibration, abstention, cost and explanation layers are written once. Moving
+from simulation to physical hardware changes what feeds L2 and changes nothing
+downstream.
+
+**Provenance is a type, not a convention.** Every record carries
+`evidence_is_real` and `label_source` as non-nullable fields, and continuous
+integration fails the build if a simulated label reaches an evaluation path.
+That is the structural defence against circular evaluation, which is the
+failure mode this repository is organised to avoid.
+
+The full specification, including the two further tiers that unlock on partner
+data and on field deployment, is in
+[docs/ARCHITECTURE_TIERS.md](docs/ARCHITECTURE_TIERS.md).
+
+## What is real and what is not
+
+This distinction is load-bearing, so it is stated plainly rather than buried.
+
+| | Status |
+|:--|:--|
+| Acoustic corpora | **Real.** 33 datasets, content-verified, roughly 18,700 gunshot recordings plus background, wildlife and ambience |
+| Spatial covariates | **Real.** Earth Engine stack over a 1 km Tsavo grid |
+| Animal telemetry | **Real.** 3,619 Movebank lion fixes, verified in-region |
+| Acoustic classifier and its evaluation | **Real data, real labels.** The claim "this classifier detects gunshots" is fully provable |
+| Cross-region transfer, Belize to Vietnam | **Real, measured.** A commonly assumed property, tested rather than asserted |
+| **Poaching incident labels** | **Simulated.** Georeferenced records are withheld for operational security. Every output resting on them is scoped as illustrative |
+| Lead-time figures | Computed over simulated event streams, which is what the objective specifies |
+| Field deployment | **Designed and specified. Not demonstrated.** |
+
+## The boundary
+
+These are not modesty caveats. They define what the work is permitted to
+claim, and crossing any of them turns a defensible result into an
+indefensible one.
+
+ACUMEN does not predict where poaching will occur. Its spatial risk surface is
+illustrative, because no real answer key exists to validate it against. Its
+simulation findings are findings about how the method behaves under stated
+assumptions, never claims about how Tsavo behaves. The governing rule, applied
+throughout:
+
+> A simulation finding is real when it measures how the method behaves. It is
+> not a finding when it claims how the world is.
+
+The simulation itself is validated by the four means available without ground
+truth: face validity, macro-pattern plausibility, global sensitivity analysis,
+and internal consistency testing. None of them prove correspondence to
+reality. That gap is permanent without real incident data, and it is reported
+as an explicit validation roadmap rather than papered over.
+
+## Where the numbers come from
+
+Acoustic: Katsis (Belize AudioMoth gunshots and background), a Vietnam gunshot
+corpus for the cross-region test, Nieves-Acaron and Kaggle for firearm
+variety, ESC-50 and Freesound for environmental negatives, Xeno-Canto for
+9,065 Kenyan wildlife recordings, ElephantVoices and a labelled elephant
+corpus, and Cornell's Congo soundscapes for real forest audio.
+
+Spatial: Earth Engine (elevation, slope, ruggedness, NDVI, NDWI, fire,
+land cover, Sentinel-1 radar, nightlights), JRC surface water, HydroSHEDS
+rivers, WorldPop, OpenStreetMap, WDPA boundaries, CHIRPS rainfall over five
+years, GBIF and iNaturalist occurrences, and IUCN range polygons.
+
+Per-dataset provenance, access route and verification status:
+[docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
+
+## Status
+
+Data acquisition is complete. The codebase is Phase 1 scaffolding: every
+module is a specified stub, a signature plus a docstring stating its contract,
+not a trained model and not a placeholder.
+
+| Phase | | |
+|:--|:--|:--|
+| 1 | Foundation | complete |
+| 2 | Acoustic branch, dual backbone and ablation | next |
+| 3 | Spatial branch, grid and risk model | data complete |
+| 4 | Fusion, calibration, abstention | queued |
+| 5 | Cost-aware alerting and confidence decay | queued |
+| 6 | Lead-time metric | queued |
+| 7 | Dashboard | queued |
+| 8 | Counterfactual explanation | queued |
+| 9a | Simulation environment | **core**, carries eight of fifteen objectives |
+| 9b | Adaptive adversary | optional |
+| 10 | Real-data revival, if a partner releases records | conditional |
+
+## The repository
+
+```
+acoustic/     ingest, two-phase transfer learning, predict, dual-backbone ablation
+spatial/      Earth Engine extraction, risk model, incident simulation
+fusion/       the spine: fuse, calibrate, abstain, cost, decay
+evaluate/     lead-time metric, calibration metrics, ablation tables
+explain/      counterfactual generation
+agents/       simulation environment and adversary
+tests/        contract tests, including the label-leakage gate
+docs/         architecture, novelty, roadmap, data, decisions log
+```
+
+## Running it
 
 ```bash
-git clone https://github.com/trevorblue/acumen.git
-cd acumen
-
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+pytest
 ```
 
-> [!NOTE]
-> The codebase currently ships **Phase 1 scaffolding**: every module is a
-> fully-specified stub — signature plus a docstring describing its
-> contract — not a placeholder, and not yet a trained model. See the
-> [roadmap](#roadmap) for exactly what exists and what comes next.
-
-```bash
-pytest              # contract tests — currently guard the schema, not behaviour
-ruff check .         # lint
-streamlit run dashboard.py   # the (currently empty) four-panel UI shell
-```
-
-Google Earth Engine access requires a Google account with GEE enabled —
-run `earthengine authenticate` before `spatial/extract.py`.
-
-## Data
-
-The acoustic branch runs entirely on public data. The spatial branch's
-*covariates* are public; its *incident labels* are simulated because real
-ones are withheld. 33 real datasets are acquired and content-verified as of
-this writing — not just checked for file size, but for actual content
-(magic bytes, real species names in shapefile attribute tables, correct
-geographic bounds). Full register and access routes:
-[`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md).
-
-What data would close the validation gap — exact fields, realistic volumes,
-sensitivity safeguards, and what a data partner gets in return:
-[`docs/DATA_REQUIREMENTS.md`](docs/DATA_REQUIREMENTS.md). The research
-agenda that data would open up, plus the failure modes planned for in
-advance: [`docs/RESEARCH_PROGRAMME.md`](docs/RESEARCH_PROGRAMME.md).
-
-## What would close the validation gap
-
-The spatial branch is the honest weak point: real covariates, simulated
-incident labels. One dataset changes that, and the request is deliberately
-tiered so that a partial answer is still useful — a single all-or-nothing
-ask usually gets a polite no.
-
-| Tier | What | Sensitivity | What it unlocks |
-|---|---|---|---|
-| **0** | Ranger post locations · patrol-effort aggregates · response-time distributions · census counts per block | Low | Response times give the lead-time metric a real baseline — "12 minutes of warning" currently has nothing to compare against. Census counts replace guessed animal density |
-| **1** | Poaching incidents **>5 years old**, snapped to a 5–10km grid, dates rounded to month | Low–medium | **Breaks circular evaluation on its own.** Historical data is far less operationally sensitive than recent — the highest value-to-resistance ask on the list |
-| **2** | Carcass records (incl. decomposition stage → time-since-death) · human-wildlife conflict records · recent incidents, coarsened | Medium | Time-since-death reveals the *real current detection latency* — the number this project claims to improve. HWC records are usually far easier to obtain and still spatially informative |
-| **3** | Precise recent coordinates · arrest/intelligence records · entry routes | High | Deployment-grade modelling — **deliberately not requested.** Asking for operationally sensitive data can poison the whole request, and the research doesn't need it |
-
-Two asks sit outside that table and are worth separating out:
-
-- **Any real Tsavo field audio** — even *unlabelled* ambient recordings.
-  Near-zero sensitivity, and it is exactly the target-domain background
-  needed to attack the Belize→Kenya transfer problem. Probably the single
-  most winnable ask here.
-- **Collared elephant/rhino telemetry** — the only thing that could ever
-  validate the movement models underpinning the simulation layer, which
-  currently cannot be validated even in principle.
-
-**An uncomfortable but important constraint:** even in the best case, N will
-be small. Kenya's elephant poaching collapsed after the 2012–2014 peak, so a
-10–15 year window might realistically yield a few hundred to ~1,500 records
-— not tens of thousands. That is not a problem for this design: gradient-
-boosted trees on zonal covariates are correctly sized for a few hundred
-events, where a CNN on raw imagery would be hopeless. The architecture
-already anticipated the data regime that actually exists.
-
-Full field-level schemas, per-claim volume justifications, sensitivity
-safeguards, and what a partner receives in return:
-[`docs/DATA_REQUIREMENTS.md`](docs/DATA_REQUIREMENTS.md). What the data
-would open up, and the failure modes planned for in advance:
-[`docs/RESEARCH_PROGRAMME.md`](docs/RESEARCH_PROGRAMME.md).
-
-## Roadmap
-
-Ten phases across two parallel tracks — **WOO**, the prototype that earns
-real data access, and **THESIS**, the full contribution — plus 15
-objectives (O1–O15), each mapped to exactly one contribution and phase.
-
-| | Phase | Track | "Done" looks like | Status |
-|---|---|---|---|---|
-| 1 | Foundation | WOO + THESIS | Repo skeleton, env, all datasets pulled and verified | ✅ **Complete** |
-| 2 | Acoustic branch | WOO + THESIS | A real gunshot is correctly classified with a confidence score | 🔜 **Next up** |
-| 3 | Spatial branch | WOO + THESIS | A coloured Tsavo risk map renders; the "your data goes here" slot is visible | ⬜ Queued |
-| 4 | Fusion + calibration | WOO + THESIS | One honest `p_calibrated` comes out — or the system abstains | ⬜ Queued |
-| — | *end of WOO prototype* | | | |
-| 5 | Cost + decay | THESIS | Threshold-vs-cost tables and decay curves | ⬜ Queued |
-| 6 | Lead-time metric | THESIS | Warning-time metrics reported | ⬜ Queued |
-| 7 | Dashboard | THESIS | The four panels render real pipeline data | ⬜ Queued |
-| 8 | Counterfactuals | THESIS | Every alert carries a minimal, valid, honestly-scoped counterfactual | ⬜ Queued |
-| 9 | RL adversary | THESIS | System holds (or degrades gracefully) across adversary types | ⬜ Optional |
-| 10 | Real-data revival | Upgrade | Simulated labels swapped for real ones — everything downstream upgrades automatically | ⬜ If data arrives |
-
-Full table with per-phase dependencies and the objectives mapping:
-[`docs/ROADMAP.md`](docs/ROADMAP.md).
-
-## Evaluation
-
-- **Calibration** — ECE, reliability diagrams, Brier score, NLL
-- **Classification** — precision, recall, F1, AUC-ROC
-- **Operational** — false alarms per monitoring hour
-- **Abstention** — coverage, performance-vs-coverage curves
-- **Lead-time** — mean/median warning time, recall at ≥5/15/30/60-minute horizons
-- **Counterfactuals** — validity, minimality, plausibility
-- **Ablation** — a strict one-change-at-a-time table, never two changes at once
-
-Baselines always include acoustic-only, spatial-only, naive unweighted
-fusion, logistic-regression fusion, and uncalibrated fusion, so calibration
-and abstention have to earn their keep, not be assumed to.
-
-## Limitations
-
-> [!WARNING]
-> These are not caveats added for modesty — they define the boundary of
-> what this project is allowed to claim. Crossing any of them turns a
-> defensible result into an indefensible one.
-
-- **No real poaching-incident data.** The spatial model is trained and
-  evaluated on simulated labels. Every claim about it is scoped as
-  illustrative or "under stated simulated assumptions," never real-world
-  prediction.
-- **Acoustic transfer is assumed, not validated.** Models train on
-  Belize/public recordings; performance on real Tsavo field audio is
-  untested without deployed sensors.
-- **Spatial-side counterfactuals explain the model's own reasoning, not
-  real poaching drivers.** Only acoustic-side counterfactuals are grounded
-  in real data.
-- **No causal claims.** Deterrence and patrol-impact questions require real
-  treatment data this project does not have.
-- **Optional RL-adversary results support only "robustness under simulated
-  adversaries,"** never "proof against real poachers."
-
-Full list of claims this project explicitly does not make, and why:
-[`docs/NOVELTY.md`](docs/NOVELTY.md).
+Earth Engine and Movebank access require your own credentials. `config.yaml`
+holds paths and parameters; nothing is hardcoded.
 
 ## Documentation
 
-| Document | Covers |
-|---|---|
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Full pipeline diagram, alert-object schema, build-order rules |
-| [`docs/ROADMAP.md`](docs/ROADMAP.md) | The 10-phase build plan, WOO vs THESIS tracks, objectives O1–O15 |
-| [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) | Every dataset, access routes, the data-request framing |
-| [`docs/NOVELTY.md`](docs/NOVELTY.md) | What's novel, what's dead, circular evaluation, the simulation mathematics, literature-verification method |
-| [`docs/DECISIONS_LOG.md`](docs/DECISIONS_LOG.md) | Running log of methodological questions, reasoning, decisions, and limitations accepted deliberately |
-| [`docs/DATA_REQUIREMENTS.md`](docs/DATA_REQUIREMENTS.md) | What data would close the validation gap — exact fields, volumes, sensitivity safeguards, and what partners get back |
-| [`docs/RESEARCH_PROGRAMME.md`](docs/RESEARCH_PROGRAMME.md) | The full research agenda real data would open up, constraints, and failure modes planned for in advance |
-| [`docs/PUBLICATION_STRATEGY.md`](docs/PUBLICATION_STRATEGY.md) | Thesis title, abstract structure, publishability assessment, the three-paper plan |
-| [`ACUMEN_Findings_Convergence_Report.md`](ACUMEN_Findings_Convergence_Report.md) | Full record of the multi-advisor findings/novelty debate |
-| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Non-negotiable engineering rules that keep results honest |
-| [`ACUMEN_Complete_Knowledge_Capture_v2.md`](ACUMEN_Complete_Knowledge_Capture_v2.md) | The complete research log — every decision, dead end, and formula, with reasoning |
-
-## Contributing
-
-See [`CONTRIBUTING.md`](CONTRIBUTING.md). In short: never build a module
-before what it depends on exists, never break the alert-object schema,
-never let real and simulated data merge into one undifferentiated table,
-and never tune a test environment because the system scored badly against
-it.
+| | |
+|:--|:--|
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | module contracts and data flow |
+| [ARCHITECTURE_TIERS.md](docs/ARCHITECTURE_TIERS.md) | the three tiers, the simulation build, tool choices and what was refused |
+| [NOVELTY.md](docs/NOVELTY.md) | contribution taxonomy, what is claimed and at what strength |
+| [ROADMAP.md](docs/ROADMAP.md) | phases and the fifteen objectives |
+| [DATA_SOURCES.md](docs/DATA_SOURCES.md) | every dataset, its role and its access route |
+| [DATA_REQUIREMENTS.md](docs/DATA_REQUIREMENTS.md) | what is being requested from partners, and why |
+| [DECISIONS_LOG.md](docs/DECISIONS_LOG.md) | methodological decisions with their reasoning |
+| [PUBLICATION_STRATEGY.md](docs/PUBLICATION_STRATEGY.md) | intended outputs |
 
 ## Citation
 
 ```bibtex
-@software{acumen2026,
-  title  = {ACUMEN: Acoustic-Covariate Unified Monitoring for Ecological
-            Networks -- A Calibrated, Abstaining Multimodal Framework for
-            Honest Wildlife-Threat Alerting},
-  author = {{ACUMEN Project}},
-  year   = {2026},
-  url    = {https://github.com/trevorblue/acumen}
+@software{vuhyah_acumen,
+  author  = {Vuhyah, Trevor},
+  title   = {ACUMEN: Acoustic-Covariate Unified Monitoring for Ecological Networks},
+  year    = {2026},
+  url     = {https://github.com/trevorblue/acumen}
 }
 ```
 
-Machine-readable version: [`CITATION.cff`](CITATION.cff).
-
-## Acknowledgements
-
-Developed as an MSc thesis project. Supervised input from Dr. Evans Omondi
-and Dr. Kennedy Senagi shaped the reframing from "detect real poaching" to
-"be honest about uncertainty" that this repository implements.
+MSc Data Science and Analytics, Strathmore University, Nairobi. Study site:
+Tsavo Conservation Area, Kenya.
 
 ## License
 
-[MIT](LICENSE).
+MIT, see [LICENSE](LICENSE).
 
 ---
 
-<details>
-<summary><b>About the name</b></summary>
-<br>
-
-**ACUMEN** stands for **A**coustic-**C**ovariate **U**nified **M**onitoring
-for **E**cological **N**etworks — and it's a real English word too (keen
-insight, sound judgment under uncertainty), which fits: this system doesn't
-claim to see poaching happen, it claims to know how much to trust what it
-sees.
-
-- **Acoustic** — the real-data branch
-- **Covariate** — the spatial branch's inputs are real GEE *covariates*;
-  it's the incident labels scored against them that are simulated, and
-  that distinction is load-bearing everywhere in this repo (`label_source`)
-- **Unified** — the fusion spine, one calibrated decision, not two scores
-- **Monitoring** — built for continuous field deployment, not a one-off detector
-- **Ecological** — the Tsavo ecosystem and conservation domain
-- **Networks** — the physical sensor network, and the ecological network
-  of species the multi-agent simulation models
-
-</details>
-
-<div align="center">
-
-*A working prototype on honest data beats a blueprint on imagined data.*
-
-</div>
+<sub>The name is literal before it is figurative. **Acoustic** and
+**Covariate** are the two evidence streams. **Unified Monitoring** is the
+fusion spine that combines them into one calibrated judgement. **Ecological
+Networks** is the setting: connected habitat, connected sensors, connected
+rangers. Acumen also means judgement under uncertainty, which is the only
+thing this system genuinely claims to have.</sub>
