@@ -367,6 +367,21 @@ practice as the first (failed) attempt.
 
 **Status:** open, key format pending verification.
 
+### 2026-09-14 · Confirmed: the Hugging Face mirror is dead, not just superseded
+
+Fetched `huggingface.co/datasets/mozilla-foundation/common_voice_17_0` directly.
+The dataset files are gone; the page itself now shows empty and states:
+
+> "Effective October 2025, Mozilla Common Voice datasets are now exclusively
+> available through Mozilla Data Collective."
+
+**huggingface.co/settings/tokens is no longer relevant to this acquisition at
+all.** No HF account or token is needed for Common Voice going forward — the
+earlier guidance pointing there is retired. Mozilla Data Collective is the only
+path.
+
+**Status:** confirmed dead end, do not revisit.
+
 ---
 
 ## External data still to fetch
