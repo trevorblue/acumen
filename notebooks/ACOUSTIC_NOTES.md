@@ -63,6 +63,28 @@ Companion notebooks: [`01_acoustic_eda.ipynb`](01_acoustic_eda.ipynb) ·
 
 ---
 
+## The four remedies for the band-limiting problem (F-03)
+
+Recorded together because they are easy to confuse, and three of them apply
+well beyond the speech class.
+
+| # | Remedy | Entry | Fixes | Cost |
+|---|---|---|---|---|
+| 1 | Download full-band Swahili | acquisition log | the **cause** — no full-band speech exists in the corpus | a download |
+| 2 | Band-limit augmentation on **all** classes | **D-02** | the **shortcut** — bandwidth stops predicting the class | ~0.5 day |
+| 3 | Band-limited sources are train-only | **D-03** | keeps the confound out of reported numbers | one line |
+| 4 | Leave-one-source-out evaluation | **D-13** | **measures** whether any of the above worked | reporting protocol |
+
+**Remedies 2 and 4 are worth doing even if the speech class were deleted
+entirely.** D-02 is independently justified by distance attenuation, since a
+gunshot 2 km away is genuinely band-limited. D-13 is the only one that tests
+whether the model learned the sound or the recording, and it applies equally
+to F-02 (recorder fingerprint) and F-07 (Belizean ambience).
+
+See **D-06** for why the remedies do not remove the need for the download.
+
+---
+
 ## Findings
 
 ### F-01 · 62% of the corpus is still inside archives
@@ -381,9 +403,8 @@ df.loc[df.source.isin(BAND_LIMITED), "split"] = "train"
 Keeps a known confound out of every reported number. One line, do it regardless
 of what else is done.
 
-Also worth running leave-one-source-out: train without `swahili_callcenter`, test
-on it. If speech detection survives, the model learned *speech* rather than
-*bandwidth*, and that becomes a measured robustness result instead of a caveat.
+Pairs with **D-13**, leave-one-source-out, which turns the same weakness into a
+measured result rather than a caveat.
 
 **Status:** agreed, not yet implemented.
 
@@ -422,12 +443,12 @@ under mild distribution shift rather than on a reshuffle of the same session.
 ### D-06 · The remedies and the download fix different problems
 *2026-09-14*
 
-Question raised: do the D-02 to D-04 remedies make the Common Voice download
-unnecessary? **No.** They address two separate failures.
+Question raised: do the D-02, D-03 and D-13 remedies make the Common Voice
+download unnecessary? **No.** They address two separate failures.
 
 | | Problem | Fixed by |
 |---|---|---|
-| 1 | The model can *cheat* — bandwidth alone identifies `human_voice` | **D-02 augmentation** (and D-03, D-04) |
+| 1 | The model can *cheat* — bandwidth alone identifies `human_voice` | **D-02 augmentation** (plus D-03, D-13) |
 | 2 | The model has never *seen* full-band speech | **only the download** |
 
 After D-02 the shortcut is gone, so the model is forced to learn what speech
@@ -444,7 +465,7 @@ would be genuinely blind to half the signal it will meet.
 - **The download is required only if `human_voice` is to be a working class.**
   The honest alternative is to drop `human_voice` from `config.yaml` alongside
   `vehicle` and `chainsaw` (F-04) and ship a four-class model, stating why.
-- **D-04 is reporting discipline**, do it when writing up.
+- **D-13 is reporting discipline**, do it when writing up.
 
 **Status:** agreed. Download pending.
 
@@ -671,6 +692,36 @@ still reported as the finding.
 
 **Status:** agreed, declared in `config.yaml: acoustic.ablation` and in the
 contract of `acoustic/ablation.py`.
+
+---
+
+### D-13 · Leave-one-source-out evaluation
+*2026-09-14* — the fourth remedy, and it addresses three findings at once
+
+Train with one source held out entirely, then test on it. This is the direct
+measurement of whether the model learned the **sound** or the **recording**.
+
+| Held out | Answers |
+|---|---|
+| `swahili_callcenter` | did it learn *speech*, or just *"nothing above 4 kHz"*? (F-03) |
+| `katsis_gunshot` | did it learn *gunshots*, or the Katsis AudioMoth's hiss? (F-02) |
+| `katsis_background` | did it learn *ambience*, or Belizean rainforest specifically? (F-07) |
+
+**Why it deserves its own entry rather than a line inside D-03:** it is the
+only one of the four remedies that *measures* the problem instead of
+suppressing it. D-02 makes the shortcut unusable, D-03 keeps the confound out
+of reported numbers, the download removes the cause — but only this one tells
+you whether any of that worked.
+
+**It also converts a weakness into a result.** "Speech detection holds at
+X when the only speech source is withheld" is a robustness finding worth
+reporting. Without it, the band-limiting issue stays a caveat in the
+limitations section.
+
+**Protocol:** report per-source performance always, never only the pooled
+number. Pooled accuracy hides exactly the failure this is designed to catch.
+
+**Status:** agreed, not yet implemented.
 
 ---
 
