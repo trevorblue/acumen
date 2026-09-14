@@ -588,6 +588,86 @@ explained.
 rather than engineered.** The probe (C-03) ruled out one route; it did not
 remove the opportunity.
 
+### F-17 · 68 elephantvoices files are undecodable, and the source is Kenyan
+*2026-09-14* — found by reading notebook 01's output rather than its summary
+
+The notebook reported "21 unreadable" in its sampled probe. Chasing it changed
+three assumptions about this source.
+
+**The format is not uniform.** `elephantvoices` is not 250 MP3s:
+
+| Format | Count | `soundfile` | `librosa` |
+|---|---:|---|---|
+| `.mp3` | 182 | reads fine | reads fine |
+| `.m4a` | **68** | `LibsndfileError` | `NoBackendError` |
+
+**The cause is a missing system dependency, not corrupt audio.** `libsndfile`
+has no AAC/MP4 support, and librosa's `audioread` fallback requires **ffmpeg**,
+which is not installed on this machine. 27% of the source is therefore
+unreadable by any current path.
+
+**Fix:** install ffmpeg, or transcode the 68 files to WAV once. Until then any
+ingest silently loses 68 labelled elephant recordings — silently, because a
+`try/except` around the loader would skip them without comment. **Ingest must
+count and report skipped files, never swallow them.**
+
+**Two things the same investigation turned up:**
+
+1. **251 JSON sidecars** hold per-recording metadata: `title`, `track`,
+   `duration`, `description`, `uploader`, `webpage_url`. Far richer than a
+   folder-level label.
+2. **The recordings are from Amboseli, Kenya**, per the descriptions —
+   roughly 100 km west of Tsavo West. This source had been treated as generic
+   captive/archive audio; it is in fact **East African field audio from a
+   comparable ecosystem**, which makes it considerably more domain-relevant
+   than its position in the inventory implied.
+
+**Bears directly on D-09.** The call type is in the title:
+`Alarmed-Trumpet`, `Aggressive-Whoosh`, `Baroo-Rumble`, `Contact-Rumble`,
+`Lets-Go-Rumble`. Those names distinguish *alarm and aggression* from *contact
+and social* calls, which is exactly the `animal_distress` versus
+`animal_normal` split D-09 needs and which no other source provides labels for.
+**Parse the JSON titles rather than assigning one folder-level label.**
+
+**Status:** open. Install ffmpeg; parse the JSON sidecars in notebook 02.
+
+---
+
+### F-18 · `kaggle_firearms58` clips are 0.5 s against a 3.0 s window
+*2026-09-14*
+
+Every file in `kaggle_firearms58` is **exactly 0.500 seconds**, 1,450 of them,
+44.1 kHz mono. The target window is 3.0 s (D-01).
+
+Padding each to 3 s makes every clip **83% padding**. A model trained on that
+learns "short burst followed by silence", which is a property of this corpus's
+packaging rather than of gunshots. It would then fail on a real 3-second field
+window where the shot sits anywhere in the frame and is surrounded by
+continuous ambience rather than digital silence.
+
+The whole source is 1,450 files but only **12 minutes** of audio, which is also
+a reminder that file count misleads (C-01).
+
+**Options:**
+
+1. **Pad with real ambience rather than silence.** O13's audio mixing already
+   composes real gunshots into real Kenyan background; applying it here turns
+   the deficiency into realistic training data, and randomising the shot's
+   position within the window also removes the fixed-onset artefact.
+2. Exclude the source. It is 0.2% of total audio, so little is lost.
+3. Keep it for the R1 leave-one-corpus-out fold only, never in the main
+   training mix.
+
+**Preference: option 1**, because it needs machinery that is being built
+anyway, and it converts a liability into the most realistic positives in the
+corpus.
+
+**Note for F-05 windowing:** a fixed 0.5 s clip has no "onset to centre on" —
+onset-aware windowing is meaningless here. Sources must declare whether they
+are event-clipped or continuous, and be windowed accordingly.
+
+**Status:** open, decide in notebook 02.
+
 ---
 
 ## Decisions
