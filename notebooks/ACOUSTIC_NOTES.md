@@ -61,6 +61,8 @@ Companion notebooks: [`01_acoustic_eda.ipynb`](01_acoustic_eda.ipynb) ·
 
 ---
 
+---
+
 ## Findings
 
 ### F-01 · 62% of the corpus is still inside archives
@@ -170,6 +172,146 @@ rather than uniformly. Uniform windowing is fine for ambience and other
 negatives, where the label genuinely applies to the whole file.
 
 **Status:** open, not yet implemented in notebook 02.
+
+---
+
+### F-06 · Plain softmax classification is the wrong shape for field audio
+*2026-09-14*
+
+Real audio has overlapping simultaneous sounds — a gunshot on top of wind, birds
+and a distant engine, all in the same 3 s window. A softmax classifier forces
+probabilities across all six classes to sum to 100%, which is only correct when
+exactly one class is true. It is the wrong model for a scene where several
+classes are genuinely true at once.
+
+**Status:** resolved, see D-07.
+
+---
+
+### F-07 · The `ambience` class contains almost no Tsavo
+*2026-09-14* — **raised by the user, confirmed by checking the sources**
+
+| "Ambience" source | Files | Actually from |
+|---|---:|---|
+| `katsis_background` | 28,195 | **Belize** — tropical forest, Central America |
+| `freesound_ambience` | 2,996 | **Global** crowd-sourced (Freesound.org contributors worldwide) |
+| `congo_soundscapes` | 1 × 24 h | **Congo** — dense rainforest |
+
+Tsavo is semi-arid savanna and bushland. Belize and Congo are dense tropical
+rainforest: different insect and bird species, different vegetation density and
+therefore different reverberation. **About 90% of the `ambience` class is
+Belizean rainforest.** A model trained on this learns what *Belize* sounds like
+and calls it normal.
+
+This is the same domain-transfer problem as R1 (Belize gunshots to Kenya), but
+applied to the background rather than the event, and it had not been noticed.
+
+**Status:** open, remedy in D-08.
+
+---
+
+### F-08 · 2,033 real Tsavo recordings exist but are filed outside the acoustic corpus
+*2026-09-14*
+
+`data/spatial/gbif_sounds_meta/audio/` holds 2,033 recordings that the acoustic
+inventory never counted, because they sit under `data/spatial/` rather than
+`data/acoustic/`. Notebook 01 therefore missed them entirely.
+
+Coordinates verified from `tsavo_sound_records.json`:
+
+```
+lat  -3.748 to -2.168      lon  37.501 to 39.412
+inside Tsavo bbox: 2033 of 2033  (100.0%)
+countries: Kenya 1983, Tanzania 50   (the Tanzania records are the border strip)
+```
+
+**Every record is genuinely from Tsavo.** They are species-targeted recordings
+(a microphone pointed at a bird, frog or insect), so the *foreground* is a
+vocalisation, but the *background* of each one is real Tsavo ambience: real
+insects, real wind through real acacia, real distant fauna. That background is
+exactly the material F-07 says is missing.
+
+The same argument applies at one remove to `xenocanto_kenya` (9,063 Kenyan
+recordings) whose inter-call gaps are real Kenyan bush, though not
+Tsavo-specific.
+
+**Status:** open, remedy in D-08.
+
+---
+
+### F-09 · A class detector is not a model of "normal"
+*2026-09-14* — conceptual clarification, raised by the user
+
+These are different objects and the distinction had been left implicit:
+
+- **The `ambience` class** answers *"is ambient sound present in this clip?"*
+- **A baseline of normal** answers *"does this moment sound different from how
+  this sensor usually sounds, at this hour, in this season?"*
+
+A hyena whooping at 02:00 in Tsavo is normal; the same whoop at 14:00 is odd.
+The class detector outputs `animal_call ≈ 0.9` in both cases and cannot tell
+them apart. Only a per-location, per-time baseline can.
+
+That baseline is **O16** (autoencoder trained on normal background, flags poor
+reconstruction) and **O19** (silence anomaly). Both are currently Phase 9 and
+optional, so **the core system has no notion of "normal" and will not acquire
+one in Phase 2.** Stating this plainly because "we have an ambience class" reads
+as if the problem were already solved, and it is not.
+
+**Status:** scoped, no change to plan — but the limitation is now explicit.
+
+---
+
+### F-10 · `config.yaml` flattened the blueprint's detection taxonomy
+*2026-09-14* — **user was right, I was wrong; see C-02**
+
+The blueprint specifies a detection table with seven entries, each carrying a
+*meaning* and an *operational action*, not a flat list of classes:
+
+| Detection | Meaning | Action | Source given |
+|---|---|---|---|
+| Gunshot | poaching event | dispatch | Katsis et al. |
+| Human Voice | human presence in protected zone | verify authorisation | Common Voice (Swahili) |
+| Vehicle Engine | unauthorised vehicle in no-drive zone | **track and intercept** | ESC-50 + Freesound |
+| Animal Distress | wildlife under threat or injured | welfare check | ElephantVoices + Macaulay |
+| **Predator-Prey** | **normal wildlife activity** | **no action, confirms wildlife presence** | Macaulay |
+| Silence Anomaly | animals go quiet as humans approach | investigate unusual quiet | **no training data needed** |
+| Unknown Anomaly | anything outside normal patterns | flag for human review | — |
+
+`config.yaml` reduced this to six flat classes and lost the semantics. The
+worst loss: **Animal Distress and Predator-Prey carry opposite operational
+meanings and were collapsed into one `animal_call` class.**
+
+Two consequences that were being treated as open questions but are in fact
+already settled by the blueprint:
+
+- **Vehicle and human voice are threats in their own right**, not merely
+  negatives that stop the model confusing a backfire with a gunshot. The
+  blueprint assigns each its own response action. So `p_acoustic` should not be
+  `P(gunshot)` alone.
+- **"Normal" has a cheap specification.** The blueprint states Silence Anomaly
+  requires no training data: *"The normal Tsavo soundscape at 2am has a
+  baseline energy level from insect noise, wind, and distant animal calls. When
+  humans approach, animals go quiet. This sudden drop is detectable with simple
+  threshold logic."* That is a rolling per-sensor energy baseline, which is
+  Phase 2 cheap, not Phase 9 machinery.
+
+**Status:** open, reconciliation proposed in D-09.
+
+---
+
+### F-11 · Snaring is acoustically silent
+*2026-09-14*
+
+Snaring is a major poaching method in Tsavo and produces **no acoustic
+signature whatsoever**. No arrangement of classes detects it. The acoustic
+branch is structurally blind to it, and the spatial branch can only express it
+as elevated risk, never as detection.
+
+Belongs in the thesis limitations section, stated plainly rather than left for
+an examiner to raise.
+
+**Status:** limitation, accepted and to be documented.
 
 ---
 
@@ -308,41 +450,55 @@ would be genuinely blind to half the signal it will meet.
 
 ---
 
-### F-10 · `config.yaml` flattened the blueprint's detection taxonomy
-*2026-09-14* — **user was right, I was wrong; see C-02**
+### D-07 · Sigmoid per-class output, not softmax
+*2026-09-14* — resolves F-06
 
-The blueprint specifies a detection table with seven entries, each carrying a
-*meaning* and an *operational action*, not a flat list of classes:
+Six independent binary detectors instead of one six-way vote:
 
-| Detection | Meaning | Action | Source given |
-|---|---|---|---|
-| Gunshot | poaching event | dispatch | Katsis et al. |
-| Human Voice | human presence in protected zone | verify authorisation | Common Voice (Swahili) |
-| Vehicle Engine | unauthorised vehicle in no-drive zone | **track and intercept** | ESC-50 + Freesound |
-| Animal Distress | wildlife under threat or injured | welfare check | ElephantVoices + Macaulay |
-| **Predator-Prey** | **normal wildlife activity** | **no action, confirms wildlife presence** | Macaulay |
-| Silence Anomaly | animals go quiet as humans approach | investigate unusual quiet | **no training data needed** |
-| Unknown Anomaly | anything outside normal patterns | flag for human review | — |
+```
+"gunshot present?"       → 0.83
+"vehicle present?"       → 0.02
+"chainsaw present?"      → 0.01
+"human_voice present?"   → 0.04
+"animal_call present?"   → 0.71   ← both can score high
+"ambience present?"      → 0.95   ← at once, correctly
+```
 
-`config.yaml` reduced this to six flat classes and lost the semantics. The
-worst loss: **Animal Distress and Predator-Prey carry opposite operational
-meanings and were collapsed into one `animal_call` class.**
+Each class gets its own sigmoid output rather than sharing a softmax. Fusion
+only reads `p_acoustic = P(gunshot present)`; the other five outputs are
+available as auxiliary context but nothing downstream depends on them summing
+to anything.
 
-Two consequences that were being treated as open questions but are in fact
-already settled by the blueprint:
+This also means training data should not be "clean" isolated clips — O13's
+audio-grounded augmentation (real gunshot mixed into real Kenyan ambience and
+animal calls) is not just a realism nicety, it is what teaches the model that
+a positive detection co-occurs with everything else in the scene, rather than
+appearing in isolation the way most of the raw source clips do.
 
-- **Vehicle and human voice are threats in their own right**, not merely
-  negatives that stop the model confusing a backfire with a gunshot. The
-  blueprint assigns each its own response action. So `p_acoustic` should not be
-  `P(gunshot)` alone.
-- **"Normal" has a cheap specification.** The blueprint states Silence Anomaly
-  requires no training data: *"The normal Tsavo soundscape at 2am has a
-  baseline energy level from insect noise, wind, and distant animal calls. When
-  humans approach, animals go quiet. This sudden drop is detectable with simple
-  threshold logic."* That is a rolling per-sensor energy baseline, which is
-  Phase 2 cheap, not Phase 9 machinery.
+**Status:** agreed. To be reflected in `acoustic/train.py`'s head architecture
+(sigmoid activation, binary cross-entropy per class, not `softmax` +
+categorical cross-entropy) when it moves out of prototype.
 
-**Status:** open, reconciliation proposed in D-09.
+---
+
+### D-08 · Build a real Tsavo ambience set from data already on disk
+*2026-09-14* — remedies F-07 and F-08
+
+1. **Bring the 2,033 GBIF Tsavo recordings into the acoustic corpus.** Already
+   downloaded and verified; needs a path move (or symlink) and an entry in the
+   label policy.
+2. **Extract the low-energy segments** from those recordings, and from
+   `xenocanto_kenya`, as genuine Tsavo and Kenyan ambience. The quiet stretches
+   between vocalisations are real field background, which is what the class
+   actually needs.
+3. **Reclassify the role of `katsis_background`.** It remains valuable as
+   *same-rig negatives for the Katsis gunshots* — matched recording conditions
+   are its real contribution, see F-02 — but it must not be treated as "what
+   Tsavo sounds like."
+4. **Document the residual domain gap** and report ambience performance split by
+   provenance (Tsavo, Kenya-wide, Belize, global) rather than pooled.
+
+**Status:** agreed, not yet implemented.
 
 ---
 
@@ -393,21 +549,6 @@ the code that reads them.
 
 ---
 
-### F-11 · Snaring is acoustically silent
-*2026-09-14*
-
-Snaring is a major poaching method in Tsavo and produces **no acoustic
-signature whatsoever**. No arrangement of classes detects it. The acoustic
-branch is structurally blind to it, and the spatial branch can only express it
-as elevated risk, never as detection.
-
-Belongs in the thesis limitations section, stated plainly rather than left for
-an examiner to raise.
-
-**Status:** limitation, accepted and to be documented.
-
----
-
 ### D-10 · Build everything, including the previously-optional items
 *2026-09-14* — researcher direction
 
@@ -443,6 +584,123 @@ the calendar tightens; O19 still covers anomaly detection without them.
 **Status:** config declared; implementation is the Phase 2 work itself.
 
 ---
+
+---
+
+### D-11 · Dual backbone, early fusion, with late fusion as fallback
+*2026-09-14*
+
+**Not specified anywhere before this date.** `docs/ARCHITECTURE.md` drew two
+arrows into `p_acoustic` without saying how they combined.
+
+**What the two backbones are:**
+
+| | YAMNet | BirdNET |
+|---|---|---|
+| Pretrained on | AudioSet, ~2M clips, 521 general sound classes | ~6,000 bird and wildlife species |
+| Strong at | gunshots, engines, machinery, speech | animal vocalisations in fine detail |
+| Blind spot | coarse on species and call type | has never heard a gunshot or a chainsaw |
+
+**Why two is principled rather than arbitrary:** their strengths partition the
+class list almost exactly along the `threat_map` split.
+
+```
+gunshot, vehicle, chainsaw, human_voice   ->  YAMNet's domain (human-origin)
+animal_distress, animal_normal            ->  BirdNET's domain (biological)
+ambience                                  ->  both contribute
+```
+
+Neither backbone alone covers the taxonomy.
+
+**Decision: early fusion.** Concatenate the two 1024-d embeddings into 2048
+and train one head. It is the only option that can learn *cross-backbone
+interactions* such as "BirdNET says distress AND YAMNet says gunshot", which
+is precisely the co-occurrence the blueprint describes as hard to explain as
+anything other than active poaching. Late fusion combines only at the output,
+after that interaction has already been discarded.
+
+**Fallback:** `late_mean` if concatenation overfits. 2048 features on roughly
+20,000 examples is a wide input.
+
+**Rejected as the default:** per-class routing. It looks principled but
+hard-codes an assumption the ablation has not tested. If BirdNET turns out to
+be good at chainsaws, routing has already thrown that away. It stays in the
+ablation as a config, just not as the default.
+
+**Status:** agreed, declared in `config.yaml: acoustic.backbone_fusion`.
+
+---
+
+### D-12 · R3 expands to six configurations with a selection protocol
+*2026-09-14*
+
+Rather than choosing a fusion method by argument, all of them are measured.
+
+| Config | Head input | Tests |
+|---|---|---|
+| `yamnet_only` | 1024 | general-audio baseline |
+| `birdnet_only` | 1024 | bioacoustic baseline |
+| `early_concat` | 2048 | cross-backbone interactions |
+| `late_mean` | 2 x 7 scores, averaged | independent votes |
+| `late_learned` | 2 x 7 scores, weighted | learned vote weights |
+| `per_class` | class-dependent | routing to the "home" backbone |
+
+**Why this is affordable:** the backbones are frozen, so embeddings are
+computed **once** over the corpus and cached. Each config then trains only a
+small head, seconds per run. Six configs cost barely more than three.
+
+**Protocol, to avoid selecting on the test set:**
+
+1. Train every config on **train**
+2. Compare and choose the winner on **calib**
+3. Report the winner once on **test**
+4. Five seeds per config; if configs differ by less than seed standard
+   deviation, report **"no significant difference"**, never a winner
+
+**Compute cost is reported as a first-class metric**, not a footnote. Dual
+backbone inference costs roughly 2x single. On a battery-powered AudioMoth a
+1% accuracy gain at double the energy may be the wrong engineering choice, so
+`inference_ms_per_clip` and `model_size_mb` sit beside PR-AUC for every config.
+
+**This strengthens the S3 claim.** Instead of "dual-backbone helps", the
+finding becomes a comparative study of five fusion architectures across two
+pretrained backbones, with cost. Anyone building a multi-backbone audio system
+faces exactly this choice, so the result is useful beyond this thesis. A
+negative result, that no fused config beats the better single backbone, is
+still reported as the finding.
+
+**Status:** agreed, declared in `config.yaml: acoustic.ablation` and in the
+contract of `acoustic/ablation.py`.
+
+---
+
+## Corrections
+
+### C-01 · "human_voice has 6 files, not trainable"
+*2026-09-14*
+
+**Wrong.** I judged the class on file count. Those 6 files are 34 minutes of
+audio, which windows into 677 to 1,355 clips — comfortably enough to train a
+class. The real defect is bandwidth, not quantity (F-03).
+
+**Lesson:** for audio, file count is close to meaningless. Measure **duration**.
+One 24-hour file (`congo_soundscapes`) outweighs 9,000 short clips.
+
+---
+
+### C-02 · "There is no human-versus-animal classifier in the blueprint"
+*2026-09-14*
+
+**Wrong.** I searched the blueprint HTML for phrases like "human interruption"
+and "animal to animal", found nothing, and told the user the capability they
+remembered did not exist. It does exist, under different wording: the detection
+table distinguishes **Predator-Prey (normal wildlife activity, no action)** from
+**Animal Distress (wildlife under threat)**. That is precisely the distinction
+they were describing.
+
+**Lesson:** when a user insists they remember a feature, search the source for
+the *concept* under several phrasings before concluding it is not there. A
+negative grep result is weak evidence, not proof of absence.
 
 ---
 
@@ -566,262 +824,6 @@ answer to "human interruption or ordinary animal activity".
 
 ---
 
-## Architecture decisions
-
-### D-11 · Dual backbone, early fusion, with late fusion as fallback
-*2026-09-14*
-
-**Not specified anywhere before this date.** `docs/ARCHITECTURE.md` drew two
-arrows into `p_acoustic` without saying how they combined.
-
-**What the two backbones are:**
-
-| | YAMNet | BirdNET |
-|---|---|---|
-| Pretrained on | AudioSet, ~2M clips, 521 general sound classes | ~6,000 bird and wildlife species |
-| Strong at | gunshots, engines, machinery, speech | animal vocalisations in fine detail |
-| Blind spot | coarse on species and call type | has never heard a gunshot or a chainsaw |
-
-**Why two is principled rather than arbitrary:** their strengths partition the
-class list almost exactly along the `threat_map` split.
-
-```
-gunshot, vehicle, chainsaw, human_voice   ->  YAMNet's domain (human-origin)
-animal_distress, animal_normal            ->  BirdNET's domain (biological)
-ambience                                  ->  both contribute
-```
-
-Neither backbone alone covers the taxonomy.
-
-**Decision: early fusion.** Concatenate the two 1024-d embeddings into 2048
-and train one head. It is the only option that can learn *cross-backbone
-interactions* such as "BirdNET says distress AND YAMNet says gunshot", which
-is precisely the co-occurrence the blueprint describes as hard to explain as
-anything other than active poaching. Late fusion combines only at the output,
-after that interaction has already been discarded.
-
-**Fallback:** `late_mean` if concatenation overfits. 2048 features on roughly
-20,000 examples is a wide input.
-
-**Rejected as the default:** per-class routing. It looks principled but
-hard-codes an assumption the ablation has not tested. If BirdNET turns out to
-be good at chainsaws, routing has already thrown that away. It stays in the
-ablation as a config, just not as the default.
-
-**Status:** agreed, declared in `config.yaml: acoustic.backbone_fusion`.
-
----
-
-### D-12 · R3 expands to six configurations with a selection protocol
-*2026-09-14*
-
-Rather than choosing a fusion method by argument, all of them are measured.
-
-| Config | Head input | Tests |
-|---|---|---|
-| `yamnet_only` | 1024 | general-audio baseline |
-| `birdnet_only` | 1024 | bioacoustic baseline |
-| `early_concat` | 2048 | cross-backbone interactions |
-| `late_mean` | 2 x 7 scores, averaged | independent votes |
-| `late_learned` | 2 x 7 scores, weighted | learned vote weights |
-| `per_class` | class-dependent | routing to the "home" backbone |
-
-**Why this is affordable:** the backbones are frozen, so embeddings are
-computed **once** over the corpus and cached. Each config then trains only a
-small head, seconds per run. Six configs cost barely more than three.
-
-**Protocol, to avoid selecting on the test set:**
-
-1. Train every config on **train**
-2. Compare and choose the winner on **calib**
-3. Report the winner once on **test**
-4. Five seeds per config; if configs differ by less than seed standard
-   deviation, report **"no significant difference"**, never a winner
-
-**Compute cost is reported as a first-class metric**, not a footnote. Dual
-backbone inference costs roughly 2x single. On a battery-powered AudioMoth a
-1% accuracy gain at double the energy may be the wrong engineering choice, so
-`inference_ms_per_clip` and `model_size_mb` sit beside PR-AUC for every config.
-
-**This strengthens the S3 claim.** Instead of "dual-backbone helps", the
-finding becomes a comparative study of five fusion architectures across two
-pretrained backbones, with cost. Anyone building a multi-backbone audio system
-faces exactly this choice, so the result is useful beyond this thesis. A
-negative result, that no fused config beats the better single backbone, is
-still reported as the finding.
-
-**Status:** agreed, declared in `config.yaml: acoustic.ablation` and in the
-contract of `acoustic/ablation.py`.
-
----
-
-## Corrections
-
-### C-02 · "There is no human-versus-animal classifier in the blueprint"
-*2026-09-14*
-
-**Wrong.** I searched the blueprint HTML for phrases like "human interruption"
-and "animal to animal", found nothing, and told the user the capability they
-remembered did not exist. It does exist, under different wording: the detection
-table distinguishes **Predator-Prey (normal wildlife activity, no action)** from
-**Animal Distress (wildlife under threat)**. That is precisely the distinction
-they were describing.
-
-**Lesson:** when a user insists they remember a feature, search the source for
-the *concept* under several phrasings before concluding it is not there. A
-negative grep result is weak evidence, not proof of absence.
-
----
-
-### C-01 · "human_voice has 6 files, not trainable"
-*2026-09-14*
-
-**Wrong.** I judged the class on file count. Those 6 files are 34 minutes of
-audio, which windows into 677 to 1,355 clips — comfortably enough to train a
-class. The real defect is bandwidth, not quantity (F-03).
-
-**Lesson:** for audio, file count is close to meaningless. Measure **duration**.
-One 24-hour file (`congo_soundscapes`) outweighs 9,000 short clips.
-
----
-
-### F-06 · Plain softmax classification is the wrong shape for field audio
-*2026-09-14*
-
-Real audio has overlapping simultaneous sounds — a gunshot on top of wind, birds
-and a distant engine, all in the same 3 s window. A softmax classifier forces
-probabilities across all six classes to sum to 100%, which is only correct when
-exactly one class is true. It is the wrong model for a scene where several
-classes are genuinely true at once.
-
-**Status:** resolved, see D-07.
-
----
-
-### D-07 · Sigmoid per-class output, not softmax
-*2026-09-14* — resolves F-06
-
-Six independent binary detectors instead of one six-way vote:
-
-```
-"gunshot present?"       → 0.83
-"vehicle present?"       → 0.02
-"chainsaw present?"      → 0.01
-"human_voice present?"   → 0.04
-"animal_call present?"   → 0.71   ← both can score high
-"ambience present?"      → 0.95   ← at once, correctly
-```
-
-Each class gets its own sigmoid output rather than sharing a softmax. Fusion
-only reads `p_acoustic = P(gunshot present)`; the other five outputs are
-available as auxiliary context but nothing downstream depends on them summing
-to anything.
-
-This also means training data should not be "clean" isolated clips — O13's
-audio-grounded augmentation (real gunshot mixed into real Kenyan ambience and
-animal calls) is not just a realism nicety, it is what teaches the model that
-a positive detection co-occurs with everything else in the scene, rather than
-appearing in isolation the way most of the raw source clips do.
-
-**Status:** agreed. To be reflected in `acoustic/train.py`'s head architecture
-(sigmoid activation, binary cross-entropy per class, not `softmax` +
-categorical cross-entropy) when it moves out of prototype.
-
----
-
-### F-07 · The `ambience` class contains almost no Tsavo
-*2026-09-14* — **raised by the user, confirmed by checking the sources**
-
-| "Ambience" source | Files | Actually from |
-|---|---:|---|
-| `katsis_background` | 28,195 | **Belize** — tropical forest, Central America |
-| `freesound_ambience` | 2,996 | **Global** crowd-sourced (Freesound.org contributors worldwide) |
-| `congo_soundscapes` | 1 × 24 h | **Congo** — dense rainforest |
-
-Tsavo is semi-arid savanna and bushland. Belize and Congo are dense tropical
-rainforest: different insect and bird species, different vegetation density and
-therefore different reverberation. **About 90% of the `ambience` class is
-Belizean rainforest.** A model trained on this learns what *Belize* sounds like
-and calls it normal.
-
-This is the same domain-transfer problem as R1 (Belize gunshots to Kenya), but
-applied to the background rather than the event, and it had not been noticed.
-
-**Status:** open, remedy in D-08.
-
----
-
-### F-08 · 2,033 real Tsavo recordings exist but are filed outside the acoustic corpus
-*2026-09-14*
-
-`data/spatial/gbif_sounds_meta/audio/` holds 2,033 recordings that the acoustic
-inventory never counted, because they sit under `data/spatial/` rather than
-`data/acoustic/`. Notebook 01 therefore missed them entirely.
-
-Coordinates verified from `tsavo_sound_records.json`:
-
-```
-lat  -3.748 to -2.168      lon  37.501 to 39.412
-inside Tsavo bbox: 2033 of 2033  (100.0%)
-countries: Kenya 1983, Tanzania 50   (the Tanzania records are the border strip)
-```
-
-**Every record is genuinely from Tsavo.** They are species-targeted recordings
-(a microphone pointed at a bird, frog or insect), so the *foreground* is a
-vocalisation, but the *background* of each one is real Tsavo ambience: real
-insects, real wind through real acacia, real distant fauna. That background is
-exactly the material F-07 says is missing.
-
-The same argument applies at one remove to `xenocanto_kenya` (9,063 Kenyan
-recordings) whose inter-call gaps are real Kenyan bush, though not
-Tsavo-specific.
-
-**Status:** open, remedy in D-08.
-
----
-
-### D-08 · Build a real Tsavo ambience set from data already on disk
-*2026-09-14* — remedies F-07 and F-08
-
-1. **Bring the 2,033 GBIF Tsavo recordings into the acoustic corpus.** Already
-   downloaded and verified; needs a path move (or symlink) and an entry in the
-   label policy.
-2. **Extract the low-energy segments** from those recordings, and from
-   `xenocanto_kenya`, as genuine Tsavo and Kenyan ambience. The quiet stretches
-   between vocalisations are real field background, which is what the class
-   actually needs.
-3. **Reclassify the role of `katsis_background`.** It remains valuable as
-   *same-rig negatives for the Katsis gunshots* — matched recording conditions
-   are its real contribution, see F-02 — but it must not be treated as "what
-   Tsavo sounds like."
-4. **Document the residual domain gap** and report ambience performance split by
-   provenance (Tsavo, Kenya-wide, Belize, global) rather than pooled.
-
-**Status:** agreed, not yet implemented.
-
----
-
-### F-09 · A class detector is not a model of "normal"
-*2026-09-14* — conceptual clarification, raised by the user
-
-These are different objects and the distinction had been left implicit:
-
-- **The `ambience` class** answers *"is ambient sound present in this clip?"*
-- **A baseline of normal** answers *"does this moment sound different from how
-  this sensor usually sounds, at this hour, in this season?"*
-
-A hyena whooping at 02:00 in Tsavo is normal; the same whoop at 14:00 is odd.
-The class detector outputs `animal_call ≈ 0.9` in both cases and cannot tell
-them apart. Only a per-location, per-time baseline can.
-
-That baseline is **O16** (autoencoder trained on normal background, flags poor
-reconstruction) and **O19** (silence anomaly). Both are currently Phase 9 and
-optional, so **the core system has no notion of "normal" and will not acquire
-one in Phase 2.** Stating this plainly because "we have an ambience class" reads
-as if the problem were already solved, and it is not.
-
-**Status:** scoped, no change to plan — but the limitation is now explicit.
-
 ---
 
 ## Open questions
@@ -848,6 +850,8 @@ as if the problem were already solved, and it is not.
       lead-in silence. Same F-05 problem, different class.
 - [ ] Is BirdNET's expected input identical to YAMNet's (16 kHz, 3 s)? If not,
       the normalisation contract D-01 needs a per-backbone branch.
+
+---
 
 ---
 
@@ -942,6 +946,8 @@ manual accept; will retry the same API call once done.
 - [cmqim4c1000tmnr07zq3vwhor](https://mozilladatacollective.com/datasets/cmqim4c1000tmnr07zq3vwhor)
 
 **Not recorded here:** the key itself.
+
+---
 
 ---
 
