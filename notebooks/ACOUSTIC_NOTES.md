@@ -11,6 +11,11 @@ would be expensive to rediscover. Corrections stay visible as corrections, they
 are not quietly edited away. Anything that hardens into a rule moves into
 `acoustic/ingest.py` or `docs/DECISIONS_LOG.md` and gets marked *promoted* here.
 
+**Maintained automatically.** Every acoustic finding, decision, technique,
+correction and architecture change is written here as it happens, without
+being asked. If a conversation about the acoustic branch produced something
+worth keeping and it is not in this file, that is a bug.
+
 Companion notebooks: [`01_acoustic_eda.ipynb`](01_acoustic_eda.ipynb) ·
 [`02_ingest_prototype.ipynb`](02_ingest_prototype.ipynb)
 
@@ -436,6 +441,217 @@ thesis claims. Items 10 and 11 in the build table are the detachable ones if
 the calendar tightens; O19 still covers anomaly detection without them.
 
 **Status:** config declared; implementation is the Phase 2 work itself.
+
+---
+
+---
+
+## How the acoustic branch works, end to end
+
+Written out in full because it is the thing being built, and because several
+conversations were lost re-deriving it. This section is the reference for
+implementation.
+
+### What it outputs, per 3-second window
+
+```
+sensor tsavo-e-041   ·   04:12:07   ·   3-second window
+
+    DETECTED                          SCORE    VERDICT
+    -----------------------------------------------------
+    +  gunshot                         0.87    THREAT
+    +  animal_distress                 0.71    threat evidence
+    +  human_voice                     0.64    THREAT
+    +  ambience                        0.93    normal
+    -  vehicle                         0.03
+    -  chainsaw                        0.01
+    -  animal_normal (predator-prey)   0.08
+    -----------------------------------------------------
+    silence_anomaly                    no      baseline steady
+    unknown_anomaly                    no      matches known sounds
+
+    RISK SCORE              0.87   HIGH
+    WHY                     gunshot at high confidence, corroborated by
+                            human voice and animals in distress, same window
+    CLASSIFICATION QUALITY  0.81   good, clear signal, low background noise
+```
+
+Several detections at once, each named, each marked threat or normal, plus a
+risk score, a reason, and a quality rating. Nothing is forced to pick one label.
+
+### The pipeline
+
+```
+15 source folders, mixed formats, 8-48 kHz, mono and stereo, 0.5 s to 24 h
+        |
+        |  decode -> resample to 16 kHz -> average to mono -> window to 3.0 s
+        v
+   48,000 float32 samples          every clip, every source, identical shape
+        |
+        +---------------------------+
+        |                           |
+        v                           v
+   YAMNet (frozen)            BirdNET (frozen)
+   1024-d embedding           1024-d embedding
+        |                           |
+        +------------+--------------+
+                     v
+              concatenate -> 2048-d           (D-11, early fusion)
+                     |
+                     v
+              small trainable head
+              7 independent sigmoids          (D-07, multi-label)
+                     |
+        +------------+------------------+
+        v                               v
+   threat_map lookup            rule detectors (no training)
+   verdict per class            silence_anomaly, unknown_anomaly
+        |
+        v
+   noisy-OR over threat classes
+   p_acoustic = P(human-origin sound present)
+```
+
+### Why the heterogeneity stops mattering
+
+Everything upstream of the 48,000-sample line is format wrangling. After it,
+a Katsis WAV from Belize and a Xeno-Canto MP3 from Kenya are the same array
+shape, and the model cannot tell which folder a clip came from. The dataset
+boundary ceases to exist at ingest.
+
+### Why so little training data is needed
+
+The backbones are not trained. They are pretrained feature extractors, and
+only a small head is fitted:
+
+```
+3 s clip  ->  frozen backbones  ->  2048 numbers  ->  ~6,000 trainable params
+              (~3.7M params, untouched)
+```
+
+Fitting a few thousand parameters on roughly 20,000 examples is a comfortable
+ratio. Training the backbones from scratch would need millions of examples.
+
+### How training actually proceeds
+
+Not one pass over everything. Thousands of small corrections:
+
+```
+1. take 32 random rows from the WHOLE table, classes and sources mixed
+2. model scores them
+3. compare to true labels -> one "wrongness" number
+4. nudge the head's weights slightly
+5. repeat with a new random batch, thousands of times
+```
+
+Because it is many small nudges rather than one lesson, the model will seize
+on **any** pattern that reduces error fastest, including a fake one. That is
+why F-02, F-03 and F-07 matter: every one of them is a fake pattern that would
+work on the training set and fail in Tsavo.
+
+### The risk formula
+
+```python
+p_acoustic = 1 - PROD(1 - score[c])   for c where threat_map[c] == "threat"
+                                      i.e. gunshot, vehicle, chainsaw, human_voice
+```
+
+Any one human-origin sound raises risk. Several together raise it further.
+
+`animal_distress` is deliberately excluded from this product. It never raises
+risk on its own, because an alarm call does not encode its own cause: an
+elephant alarms at a lion exactly as it alarms at a poacher. It only acts as
+corroboration when a human-origin class also fires, which is the fusion-layer
+answer to "human interruption or ordinary animal activity".
+
+---
+
+## Architecture decisions
+
+### D-11 · Dual backbone, early fusion, with late fusion as fallback
+*2026-09-14*
+
+**Not specified anywhere before this date.** `docs/ARCHITECTURE.md` drew two
+arrows into `p_acoustic` without saying how they combined.
+
+**What the two backbones are:**
+
+| | YAMNet | BirdNET |
+|---|---|---|
+| Pretrained on | AudioSet, ~2M clips, 521 general sound classes | ~6,000 bird and wildlife species |
+| Strong at | gunshots, engines, machinery, speech | animal vocalisations in fine detail |
+| Blind spot | coarse on species and call type | has never heard a gunshot or a chainsaw |
+
+**Why two is principled rather than arbitrary:** their strengths partition the
+class list almost exactly along the `threat_map` split.
+
+```
+gunshot, vehicle, chainsaw, human_voice   ->  YAMNet's domain (human-origin)
+animal_distress, animal_normal            ->  BirdNET's domain (biological)
+ambience                                  ->  both contribute
+```
+
+Neither backbone alone covers the taxonomy.
+
+**Decision: early fusion.** Concatenate the two 1024-d embeddings into 2048
+and train one head. It is the only option that can learn *cross-backbone
+interactions* such as "BirdNET says distress AND YAMNet says gunshot", which
+is precisely the co-occurrence the blueprint describes as hard to explain as
+anything other than active poaching. Late fusion combines only at the output,
+after that interaction has already been discarded.
+
+**Fallback:** `late_mean` if concatenation overfits. 2048 features on roughly
+20,000 examples is a wide input.
+
+**Rejected as the default:** per-class routing. It looks principled but
+hard-codes an assumption the ablation has not tested. If BirdNET turns out to
+be good at chainsaws, routing has already thrown that away. It stays in the
+ablation as a config, just not as the default.
+
+**Status:** agreed, declared in `config.yaml: acoustic.backbone_fusion`.
+
+---
+
+### D-12 · R3 expands to six configurations with a selection protocol
+*2026-09-14*
+
+Rather than choosing a fusion method by argument, all of them are measured.
+
+| Config | Head input | Tests |
+|---|---|---|
+| `yamnet_only` | 1024 | general-audio baseline |
+| `birdnet_only` | 1024 | bioacoustic baseline |
+| `early_concat` | 2048 | cross-backbone interactions |
+| `late_mean` | 2 x 7 scores, averaged | independent votes |
+| `late_learned` | 2 x 7 scores, weighted | learned vote weights |
+| `per_class` | class-dependent | routing to the "home" backbone |
+
+**Why this is affordable:** the backbones are frozen, so embeddings are
+computed **once** over the corpus and cached. Each config then trains only a
+small head, seconds per run. Six configs cost barely more than three.
+
+**Protocol, to avoid selecting on the test set:**
+
+1. Train every config on **train**
+2. Compare and choose the winner on **calib**
+3. Report the winner once on **test**
+4. Five seeds per config; if configs differ by less than seed standard
+   deviation, report **"no significant difference"**, never a winner
+
+**Compute cost is reported as a first-class metric**, not a footnote. Dual
+backbone inference costs roughly 2x single. On a battery-powered AudioMoth a
+1% accuracy gain at double the energy may be the wrong engineering choice, so
+`inference_ms_per_clip` and `model_size_mb` sit beside PR-AUC for every config.
+
+**This strengthens the S3 claim.** Instead of "dual-backbone helps", the
+finding becomes a comparative study of five fusion architectures across two
+pretrained backbones, with cost. Anyone building a multi-backbone audio system
+faces exactly this choice, so the result is useful beyond this thesis. A
+negative result, that no fused config beats the better single backbone, is
+still reported as the finding.
+
+**Status:** agreed, declared in `config.yaml: acoustic.ablation` and in the
+contract of `acoustic/ablation.py`.
 
 ---
 

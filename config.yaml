@@ -85,6 +85,47 @@ acoustic:
     penalty_heavy_rain: 0.35          # RESEARCH CHOICE — justify in thesis
     penalty_high_wind: 0.20
 
+  # How the two backbones combine. NOT specified anywhere before 2026-09-14;
+  # ARCHITECTURE.md drew two arrows into p_acoustic without saying how.
+  # See ACOUSTIC_NOTES.md D-11.
+  backbone_fusion:
+    method: early              # early | late_mean | late_learned | per_class_routing
+    # early           : concatenate the two 1024-d embeddings -> 2048 -> one head.
+    #                   The only option that can learn CROSS-backbone interactions,
+    #                   e.g. "BirdNET says distress AND YAMNet says gunshot", which
+    #                   is exactly the co-occurrence evidence the blueprint calls
+    #                   "hard to explain as anything other than active poaching".
+    # late_mean       : separate head per backbone, average the 7 scores.
+    # late_learned    : separate head per backbone, learned weights.
+    # per_class_routing: human-origin classes from YAMNet, animal classes from
+    #                   BirdNET, ambience from both. Hard-codes an assumption that
+    #                   the ablation has not yet tested, so not the default.
+    embedding_dims: {yamnet: 1024, birdnet: 1024}
+    cache_embeddings: true     # compute ONCE, reuse for every ablation config
+
+  # R3 ablation. Backbones stay FROZEN, so embeddings are computed once and
+  # cached; each config then trains only a small head, seconds per run. Testing
+  # six configs therefore costs barely more than testing three.
+  ablation:
+    configs:
+      - {name: yamnet_only,   backbones: [yamnet],           fusion: none}
+      - {name: birdnet_only,  backbones: [birdnet],          fusion: none}
+      - {name: early_concat,  backbones: [yamnet, birdnet],  fusion: early}
+      - {name: late_mean,     backbones: [yamnet, birdnet],  fusion: late_mean}
+      - {name: late_learned,  backbones: [yamnet, birdnet],  fusion: late_learned}
+      - {name: per_class,     backbones: [yamnet, birdnet],  fusion: per_class_routing}
+
+    # Protocol guards against selecting on the test set.
+    seeds: [0, 1, 2, 3, 4]        # report mean +/- sd; differences inside seed
+                                  # variance are NOT a winner, report as "no
+                                  # significant difference"
+    select_on: calib              # pick the winning config HERE
+    report_on: test               # touch the test split ONCE, at the end
+    report_metrics: [pr_auc, precision_at_fixed_recall, false_alarms_per_sensor_day,
+                     ece, inference_ms_per_clip, model_size_mb]
+    # Compute cost is a first-class result, not a footnote: on a battery-powered
+    # AudioMoth a 1% accuracy gain at 2x energy may be the wrong engineering call.
+
   # O16 — open-world detection. Established technique, NOT a novelty claim:
   # BioLingual and a Microsoft Research paper already do CLAP for bioacoustics
   # including gunshots. Ships as an implemented feature, framed as such.
