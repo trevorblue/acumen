@@ -21,45 +21,36 @@ Companion notebooks: [`01_acoustic_eda.ipynb`](01_acoustic_eda.ipynb) ·
 
 ---
 
-## Corpus inventory (measured 2026-09-14, read off disk)
+## Corpus inventory (re-measured 2026-09-14 AFTER extraction and cleaning)
 
-**15 source folders · 59,866 audio files · 25.2 GB**
+**14 source folders · 59,246 real audio files**
 
-| Source | Ready | In zip | GB | Provisional class |
-|---|---:|---:|---:|---|
-| `katsis_background` | 0 | **28,195** | 1.31 | ambience — **same-rig negatives** |
-| `xenocanto_kenya` | 9,063 | 0 | 13.51 | animal_call |
-| `katsis_gunshot` | 7,787 | 0 | 0.50 | gunshot |
-| `vietnam_gunshot` | 0 | **6,762** | 0.40 | gunshot — cross-region test (R1) |
-| `freesound_ambience` | 2,996 | 0 | 4.53 | ambience |
-| `nieves_acaron` | 0 | **2,148** | 1.57 | gunshot |
-| `kaggle_firearms58` | 1,450 | 0 | 0.06 | gunshot |
-| `kaggle_gunshot_general` | 851 | 0 | 0.48 | gunshot |
-| `elephant_yamnet_repo` | 313 | 0 | 0.45 | animal_call |
-| `elephantvoices` | 250 | 0 | 0.09 | animal_call |
-| `xenocanto_mammals` | 44 | 0 | 0.11 | animal_call |
-| `swahili_callcenter` | 6 | 0 | 0.03 | human_voice — **band-limited, see F-03** |
-| `congo_soundscapes` | 1 | 0 | 1.38 | ambience — one 24 h file |
-| `esc50_hf` | 0 | 0 | 0.77 | multi-class, parquet |
-| `esc50` | 0 | 0 | 0.00 | **empty folder** |
+Supersedes the pre-extraction table. Three archives were extracted, 2,397 fake
+files were removed (F-12), and the misfiled Tsavo recordings were brought in
+(F-08, D-08).
 
-**22,761 usable now · 37,105 still archived (62% of the corpus).**
-
-**Plus 2,033 real Tsavo recordings not counted above**, filed under
-`data/spatial/gbif_sounds_meta/audio/` rather than `data/acoustic/`. See F-08.
-
-### Class totals (by file count, provisional mapping)
-
-| Class | Files | Sources | Note |
+| Source | Files | Provisional class | Note |
 |---|---:|---|---|
-| ambience | 31,192 | 3 | dominated by Katsis background |
-| gunshot | 19,048 | 5 | genuinely abundant |
-| animal_call | 9,670 | 4 | |
-| human_voice | 6 files / **34 min** | 1 | band-limited, see F-03 |
-| **vehicle** | **0** | none | declared in `config.yaml`, unfed |
-| **chainsaw** | **0** | none | declared in `config.yaml`, unfed |
+| `katsis_background` | 28,195 | ambience | **extracted**; same-rig negatives for Katsis gunshots |
+| `xenocanto_kenya` | 9,063 | animal_call | Kenya-wide, not Tsavo-specific |
+| `katsis_gunshot` | 7,787 | gunshot | Belize |
+| `vietnam_gunshot` | 4,365 | gunshot + noise | **extracted and cleaned**; only **690 are gunshots**, see F-13 |
+| `freesound_ambience` | 2,996 | ambience | global, crowd-sourced |
+| `nieves_acaron` | 2,148 | gunshot | **extracted** |
+| `gbif_tsavo_sounds` | 2,033 | animal_call + **real Tsavo ambience** | **newly added**, 100% inside the Tsavo bbox |
+| `kaggle_firearms58` | 1,450 | gunshot | |
+| `kaggle_gunshot_general` | 851 | gunshot | |
+| `elephant_yamnet_repo` | 313 | animal_call | labelled rumble/roar/trumpet |
+| `elephantvoices` | 250 | animal_call | 23-context ethogram |
+| `xenocanto_mammals` | 44 | animal_call | global |
+| `swahili_callcenter` | 6 files / 34 min | human_voice | 8 kHz, band-limited, F-03 |
+| `congo_soundscapes` | 1 × 24 h | ambience | Congo rainforest, not Tsavo |
+| `esc50_hf` | 0 (2 parquet) | multi-class | still undecoded, F-04 |
 
----
+**Corrected gunshot count.** Previously recorded as 19,048 by treating every
+file in a "gunshot" corpus as a gunshot. Vietnam is mostly noise (F-13), so
+the real figure is roughly **12,900** positives across Katsis, Nieves-Acaron,
+Kaggle and Vietnam. Still abundant; the earlier number was simply wrong.
 
 ---
 
@@ -334,6 +325,82 @@ Belongs in the thesis limitations section, stated plainly rather than left for
 an examiner to raise.
 
 **Status:** limitation, accepted and to be documented.
+
+### F-12 · 2,397 fake "gunshot" files in the Vietnam corpus
+*2026-09-14* — found during extraction, would have poisoned training
+
+`vietnam_gunshot/clips.zip` contains a hidden `__MACOSX/` directory mirroring
+the real folder tree. It holds AppleDouble resource forks named exactly like
+the real recordings, e.g. `._gunshot_20191028_160127_1_.wav`.
+
+| | Real files | `__MACOSX` files |
+|---|---|---|
+| count | 4,365 | **2,397** |
+| size | 109 KB to 192 KB | **163 to 319 bytes** |
+| first 4 bytes | `RIFF` | `\x00\x05\x16\x07` |
+| actually audio | yes | **no** |
+
+They pass a filename check, they pass a suffix check, and they sit in folders
+named `gunshot/`. **A naive ingest would have loaded 2,397 files of 163-byte
+Apple metadata as gunshot training examples.**
+
+Caught only because an extracted-file count disagreed with the archive listing
+by 256, and the discrepancy was chased rather than rounded away.
+
+**Action taken:** `__MACOSX/`, `._*` and `.DS_Store` deleted from
+`data/acoustic/vietnam_gunshot/`. Recoverable from `clips.zip`, which is kept.
+
+**Generalise this:** ingest must exclude any path containing `__MACOSX` or any
+basename starting with `._`, and must verify the `RIFF`/`ID3`/`OggS` magic
+bytes rather than trusting the extension. Only this one source was affected
+(all 13 others scanned clean), but the check is cheap and permanent.
+
+**Status:** cleaned; filter to be added to `acoustic/ingest.py`.
+
+---
+
+### F-13 · The Vietnam corpus has 690 gunshots, not 6,762, and part of it is Belize
+*2026-09-14* — materially changes the R1 cross-region experiment
+
+After removing the junk, the corpus turns out to be pre-split and pre-labelled,
+with the labels held in folder names:
+
+| subset | gunshot | noise | total |
+|---|---:|---:|---:|
+| `imagesvietnam_belize_clips` | 597 | 642 | 1,239 |
+| `imagesvietnamunbalanced_clips` | **87** | 642 | 729 |
+| `testdatacombined_clips` | 6 | 2,391 | 2,397 |
+| **TOTAL** | **690** | **3,675** | **4,365** |
+
+Two things follow, and both matter.
+
+**1. It is mostly noise, not gunshots.** The dataset register recorded "6,801
+files, cross-region generalization" and that number was carried forward as if
+it were 6,801 Vietnamese gunshots. The real figure is **690 gunshots**, an
+order of magnitude fewer.
+
+**2. One subset is contaminated for our purpose.**
+`imagesvietnam_belize_clips` is, by its own name, Vietnam **and Belize** clips
+combined. R1 trains on Belize and tests on Vietnam to measure cross-region
+transfer. Testing on a set that already contains Belize clips would inflate the
+result and the experiment would not measure what it claims.
+
+**The clean R1 test set is `imagesvietnamunbalanced_clips` only: 87 gunshots
+and 642 noise.**
+
+**Consequences for R1:**
+- 87 positive test cases is a small sample. Report confidence intervals, not a
+  bare accuracy figure; at n=87 the interval will be wide and saying so is the
+  honest result.
+- The other subsets remain usable as *training* material, but must never enter
+  the R1 test split.
+- The corpus ships its own `train`/`valid`/`test` folders. Ours are assigned by
+  D-05 (chronological, calibration held out). Do not silently inherit theirs;
+  decide deliberately and record which is used.
+
+**Status:** open. R1's design needs revisiting with n=87 in mind.
+
+---
 
 ---
 
