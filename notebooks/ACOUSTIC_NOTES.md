@@ -314,6 +314,50 @@ One 24-hour file (`congo_soundscapes`) outweighs 9,000 short clips.
 
 ---
 
+### F-06 · Plain softmax classification is the wrong shape for field audio
+*2026-09-14*
+
+Real audio has overlapping simultaneous sounds — a gunshot on top of wind, birds
+and a distant engine, all in the same 3 s window. A softmax classifier forces
+probabilities across all six classes to sum to 100%, which is only correct when
+exactly one class is true. It is the wrong model for a scene where several
+classes are genuinely true at once.
+
+**Status:** resolved, see D-07.
+
+---
+
+### D-07 · Sigmoid per-class output, not softmax
+*2026-09-14* — resolves F-06
+
+Six independent binary detectors instead of one six-way vote:
+
+```
+"gunshot present?"       → 0.83
+"vehicle present?"       → 0.02
+"chainsaw present?"      → 0.01
+"human_voice present?"   → 0.04
+"animal_call present?"   → 0.71   ← both can score high
+"ambience present?"      → 0.95   ← at once, correctly
+```
+
+Each class gets its own sigmoid output rather than sharing a softmax. Fusion
+only reads `p_acoustic = P(gunshot present)`; the other five outputs are
+available as auxiliary context but nothing downstream depends on them summing
+to anything.
+
+This also means training data should not be "clean" isolated clips — O13's
+audio-grounded augmentation (real gunshot mixed into real Kenyan ambience and
+animal calls) is not just a realism nicety, it is what teaches the model that
+a positive detection co-occurs with everything else in the scene, rather than
+appearing in isolation the way most of the raw source clips do.
+
+**Status:** agreed. To be reflected in `acoustic/train.py`'s head architecture
+(sigmoid activation, binary cross-entropy per class, not `softmax` +
+categorical cross-entropy) when it moves out of prototype.
+
+---
+
 ## Open questions
 
 - [ ] Do `vehicle` and `chainsaw` stay in `config.yaml`? (F-04)
