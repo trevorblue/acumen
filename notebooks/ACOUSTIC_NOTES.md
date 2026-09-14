@@ -303,7 +303,120 @@ would be genuinely blind to half the signal it will meet.
 
 ---
 
+### F-10 · `config.yaml` flattened the blueprint's detection taxonomy
+*2026-09-14* — **user was right, I was wrong; see C-02**
+
+The blueprint specifies a detection table with seven entries, each carrying a
+*meaning* and an *operational action*, not a flat list of classes:
+
+| Detection | Meaning | Action | Source given |
+|---|---|---|---|
+| Gunshot | poaching event | dispatch | Katsis et al. |
+| Human Voice | human presence in protected zone | verify authorisation | Common Voice (Swahili) |
+| Vehicle Engine | unauthorised vehicle in no-drive zone | **track and intercept** | ESC-50 + Freesound |
+| Animal Distress | wildlife under threat or injured | welfare check | ElephantVoices + Macaulay |
+| **Predator-Prey** | **normal wildlife activity** | **no action, confirms wildlife presence** | Macaulay |
+| Silence Anomaly | animals go quiet as humans approach | investigate unusual quiet | **no training data needed** |
+| Unknown Anomaly | anything outside normal patterns | flag for human review | — |
+
+`config.yaml` reduced this to six flat classes and lost the semantics. The
+worst loss: **Animal Distress and Predator-Prey carry opposite operational
+meanings and were collapsed into one `animal_call` class.**
+
+Two consequences that were being treated as open questions but are in fact
+already settled by the blueprint:
+
+- **Vehicle and human voice are threats in their own right**, not merely
+  negatives that stop the model confusing a backfire with a gunshot. The
+  blueprint assigns each its own response action. So `p_acoustic` should not be
+  `P(gunshot)` alone.
+- **"Normal" has a cheap specification.** The blueprint states Silence Anomaly
+  requires no training data: *"The normal Tsavo soundscape at 2am has a
+  baseline energy level from insect noise, wind, and distant animal calls. When
+  humans approach, animals go quiet. This sudden drop is detectable with simple
+  threshold logic."* That is a rolling per-sensor energy baseline, which is
+  Phase 2 cheap, not Phase 9 machinery.
+
+**Status:** open, reconciliation proposed in D-09.
+
+---
+
+### D-09 · Reconcile the class list with the blueprint taxonomy
+*2026-09-14* — resolves F-10, supersedes the flat six-class list
+
+**Trained from audio, independent sigmoids (D-07):**
+
+| # | Class | Role |
+|---|---|---|
+| 1 | `gunshot` | human-origin threat |
+| 2 | `vehicle` | human-origin threat |
+| 3 | `chainsaw` | human-origin threat |
+| 4 | `human_voice` | human-origin threat |
+| 5 | `animal_distress` | indirect threat evidence |
+| 6 | `animal_normal` | predator-prey and contact calls, **explicitly not a threat** |
+| 7 | `ambience` | baseline material |
+
+**Rule-based, no training required:**
+
+| # | Detector | Method |
+|---|---|---|
+| 8 | `silence_anomaly` | energy drop against a rolling per-sensor, per-hour baseline |
+| 9 | `unknown_anomaly` | all seven sigmoids low, so the sound matches nothing known |
+
+**`p_acoustic` is redefined** as the probability that a *human-origin* sound is
+present, combining classes 1 to 4 (noisy-OR or max), rather than
+`P(gunshot)` alone. The specific triggering class is carried in the alert
+object, because the ranger response to a chainsaw differs from the response to
+a gunshot.
+
+**`unknown_anomaly` is nearly free given D-07.** Because the head uses sigmoid
+rather than softmax, an unfamiliar sound produces low scores across every class
+instead of being forced into a bucket. That is open-world behaviour already,
+and it routes naturally to `ABSTAIN`.
+
+**Splitting `animal_call`** into `animal_distress` and `animal_normal` restores
+the blueprint's distinction and is the class-level answer to "is this commotion
+a human interruption or ordinary animal activity." Note the honest limit: an
+alarm call does not encode its own cause. Attributing the cause requires
+co-occurrence with a human-origin detection, which is a fusion-layer job, not a
+classifier job.
+
+**Status:** proposed, needs sign-off before `config.yaml` is changed.
+
+---
+
+### F-11 · Snaring is acoustically silent
+*2026-09-14*
+
+Snaring is a major poaching method in Tsavo and produces **no acoustic
+signature whatsoever**. No arrangement of classes detects it. The acoustic
+branch is structurally blind to it, and the spatial branch can only express it
+as elevated risk, never as detection.
+
+Belongs in the thesis limitations section, stated plainly rather than left for
+an examiner to raise.
+
+**Status:** limitation, accepted and to be documented.
+
+---
+
 ## Corrections
+
+### C-02 · "There is no human-versus-animal classifier in the blueprint"
+*2026-09-14*
+
+**Wrong.** I searched the blueprint HTML for phrases like "human interruption"
+and "animal to animal", found nothing, and told the user the capability they
+remembered did not exist. It does exist, under different wording: the detection
+table distinguishes **Predator-Prey (normal wildlife activity, no action)** from
+**Animal Distress (wildlife under threat)**. That is precisely the distinction
+they were describing.
+
+**Lesson:** when a user insists they remember a feature, search the source for
+the *concept* under several phrasings before concluding it is not there. A
+negative grep result is weak evidence, not proof of absence.
+
+---
 
 ### C-01 · "human_voice has 6 files, not trainable"
 *2026-09-14*
@@ -458,12 +571,18 @@ as if the problem were already solved, and it is not.
 
 ## Open questions
 
-- [ ] Do `vehicle` and `chainsaw` stay in `config.yaml`, and if they stay, do they
-      feed fusion as threat signals in their own right, or exist only as negatives
-      so the model does not confuse a backfire with a gunshot? (F-04)
-- [ ] Add `alarm_call` as a class distinct from `animal_call`, using the 207 real
-      alarm recordings already in Xeno-Canto? An alarm call is a meaningfully
-      different signal from a contact call or song
+- [x] ~~Do `vehicle` and `chainsaw` feed fusion as threats?~~ **Settled by F-10:**
+      the blueprint assigns each its own response action, so yes, they are threats
+      in their own right. Remains open only for `chainsaw`, which still has no data
+      until ESC-50 is decoded (F-04)
+- [x] ~~Add `alarm_call` as a distinct class?~~ **Superseded by D-09**, which splits
+      `animal_call` into `animal_distress` and `animal_normal` per the blueprint's
+      own taxonomy. The 207 Xeno-Canto alarm recordings feed `animal_distress`
+- [ ] Sign off D-09 before `config.yaml` is edited: 7 trained classes + 2 rule-based
+      detectors, and `p_acoustic` redefined as P(human-origin sound present)
+- [ ] Is `chainsaw` distinct enough from `vehicle` to justify its own class, or should
+      they merge into one `machinery` class? Both are engine-driven and both mean
+      unauthorised human machinery in a protected zone
 - [ ] After D-08, is there enough real Tsavo ambience to hold out a Tsavo-only
       ambience test set, or does it all have to go to training?
 - [ ] Onset-aware windowing for positive classes — implement or defer? (F-05)
