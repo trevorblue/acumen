@@ -40,6 +40,9 @@ Companion notebooks: [`01_acoustic_eda.ipynb`](01_acoustic_eda.ipynb) ·
 
 **22,761 usable now · 37,105 still archived (62% of the corpus).**
 
+**Plus 2,033 real Tsavo recordings not counted above**, filed under
+`data/spatial/gbif_sounds_meta/audio/` rather than `data/acoustic/`. See F-08.
+
 ### Class totals (by file count, provisional mapping)
 
 | Class | Files | Sources | Note |
@@ -358,9 +361,111 @@ categorical cross-entropy) when it moves out of prototype.
 
 ---
 
+### F-07 · The `ambience` class contains almost no Tsavo
+*2026-09-14* — **raised by the user, confirmed by checking the sources**
+
+| "Ambience" source | Files | Actually from |
+|---|---:|---|
+| `katsis_background` | 28,195 | **Belize** — tropical forest, Central America |
+| `freesound_ambience` | 2,996 | **Global** crowd-sourced (Freesound.org contributors worldwide) |
+| `congo_soundscapes` | 1 × 24 h | **Congo** — dense rainforest |
+
+Tsavo is semi-arid savanna and bushland. Belize and Congo are dense tropical
+rainforest: different insect and bird species, different vegetation density and
+therefore different reverberation. **About 90% of the `ambience` class is
+Belizean rainforest.** A model trained on this learns what *Belize* sounds like
+and calls it normal.
+
+This is the same domain-transfer problem as R1 (Belize gunshots to Kenya), but
+applied to the background rather than the event, and it had not been noticed.
+
+**Status:** open, remedy in D-08.
+
+---
+
+### F-08 · 2,033 real Tsavo recordings exist but are filed outside the acoustic corpus
+*2026-09-14*
+
+`data/spatial/gbif_sounds_meta/audio/` holds 2,033 recordings that the acoustic
+inventory never counted, because they sit under `data/spatial/` rather than
+`data/acoustic/`. Notebook 01 therefore missed them entirely.
+
+Coordinates verified from `tsavo_sound_records.json`:
+
+```
+lat  -3.748 to -2.168      lon  37.501 to 39.412
+inside Tsavo bbox: 2033 of 2033  (100.0%)
+countries: Kenya 1983, Tanzania 50   (the Tanzania records are the border strip)
+```
+
+**Every record is genuinely from Tsavo.** They are species-targeted recordings
+(a microphone pointed at a bird, frog or insect), so the *foreground* is a
+vocalisation, but the *background* of each one is real Tsavo ambience: real
+insects, real wind through real acacia, real distant fauna. That background is
+exactly the material F-07 says is missing.
+
+The same argument applies at one remove to `xenocanto_kenya` (9,063 Kenyan
+recordings) whose inter-call gaps are real Kenyan bush, though not
+Tsavo-specific.
+
+**Status:** open, remedy in D-08.
+
+---
+
+### D-08 · Build a real Tsavo ambience set from data already on disk
+*2026-09-14* — remedies F-07 and F-08
+
+1. **Bring the 2,033 GBIF Tsavo recordings into the acoustic corpus.** Already
+   downloaded and verified; needs a path move (or symlink) and an entry in the
+   label policy.
+2. **Extract the low-energy segments** from those recordings, and from
+   `xenocanto_kenya`, as genuine Tsavo and Kenyan ambience. The quiet stretches
+   between vocalisations are real field background, which is what the class
+   actually needs.
+3. **Reclassify the role of `katsis_background`.** It remains valuable as
+   *same-rig negatives for the Katsis gunshots* — matched recording conditions
+   are its real contribution, see F-02 — but it must not be treated as "what
+   Tsavo sounds like."
+4. **Document the residual domain gap** and report ambience performance split by
+   provenance (Tsavo, Kenya-wide, Belize, global) rather than pooled.
+
+**Status:** agreed, not yet implemented.
+
+---
+
+### F-09 · A class detector is not a model of "normal"
+*2026-09-14* — conceptual clarification, raised by the user
+
+These are different objects and the distinction had been left implicit:
+
+- **The `ambience` class** answers *"is ambient sound present in this clip?"*
+- **A baseline of normal** answers *"does this moment sound different from how
+  this sensor usually sounds, at this hour, in this season?"*
+
+A hyena whooping at 02:00 in Tsavo is normal; the same whoop at 14:00 is odd.
+The class detector outputs `animal_call ≈ 0.9` in both cases and cannot tell
+them apart. Only a per-location, per-time baseline can.
+
+That baseline is **O16** (autoencoder trained on normal background, flags poor
+reconstruction) and **O19** (silence anomaly). Both are currently Phase 9 and
+optional, so **the core system has no notion of "normal" and will not acquire
+one in Phase 2.** Stating this plainly because "we have an ambience class" reads
+as if the problem were already solved, and it is not.
+
+**Status:** scoped, no change to plan — but the limitation is now explicit.
+
+---
+
 ## Open questions
 
-- [ ] Do `vehicle` and `chainsaw` stay in `config.yaml`? (F-04)
+- [ ] Do `vehicle` and `chainsaw` stay in `config.yaml`, and if they stay, do they
+      feed fusion as threat signals in their own right, or exist only as negatives
+      so the model does not confuse a backfire with a gunshot? (F-04)
+- [ ] Add `alarm_call` as a class distinct from `animal_call`, using the 207 real
+      alarm recordings already in Xeno-Canto? An alarm call is a meaningfully
+      different signal from a contact call or song
+- [ ] After D-08, is there enough real Tsavo ambience to hold out a Tsavo-only
+      ambience test set, or does it all have to go to training?
 - [ ] Onset-aware windowing for positive classes — implement or defer? (F-05)
 - [ ] What is the source-only baseline accuracy on the full corpus? (F-02)
 - [ ] Does Congo soundscape need per-window screening, or is all 24 h usable as
