@@ -512,6 +512,63 @@ condition, not further from it.
 
 **Status:** open. D-02 upgraded from recommended to required.
 
+### F-16 · Shortcut exposure, per class: two protected, two exposed
+*2026-09-14* — the summary of F-02, F-15 and C-03 in one place
+
+**The problem in one sentence:** a model can score well by recognising *which
+dataset* a clip came from rather than what it sounds like, and that strategy
+collapses in Tsavo where every recording comes off one identical rig.
+
+**The defence, in one sentence:** a class is protected when the same recording
+setup also supplies a *different* class, because then recognising the setup
+reveals nothing.
+
+| Class | Status | Why |
+|---|---|---|
+| **gunshot** | **protected** | Katsis supplies gunshots *and* ambience from the same AudioMoth deployment, so "sounds like Katsis" does not disclose the class |
+| **ambience** | **protected** | same reason, the other half of the Katsis pair |
+| **animal** | **exposed** | every animal source (Xeno-Canto, GBIF, ElephantVoices, elephant repo) supplies animal calls and nothing else |
+| **human_voice** | **exposed** | one source only, and it is band-limited (F-03) |
+
+This is why the bandwidth probe came back below chance (C-03): gunshot and
+ambience are 420 of the 729 probed clips, both span the full bandwidth range,
+and no bandwidth rule can separate them. **The same-rig pairing kept for F-02
+is what neutralised F-15.**
+
+#### Caveat on the 100% source-only baseline
+
+The figure reported by notebook 01 is **partly an artifact of how "source" was
+defined**, and should not be quoted without this qualification.
+
+The notebook treats each *folder* as a source and the label policy maps each
+folder to exactly one class, so folder predicts class perfectly **by
+construction**. It is a restatement of the label map, not a discovered property
+of the audio.
+
+The quantity that actually matters is whether the **recording setup** predicts
+the class, and at that granularity `katsis_gunshot` and `katsis_background` are
+one source supplying two classes, not two sources supplying one each. Measured
+that way the baseline is lower than 100%.
+
+**To fix in the notebook:** compute the baseline over *rigs* rather than
+folders, with `katsis_*` collapsed into a single `katsis` source. Report both
+numbers and explain the difference, since the folder-level figure is still the
+honest upper bound on what a model could exploit if it could identify folders
+perfectly.
+
+#### Remedies, mapped to the exposure
+
+| Exposure | Remedy | Where | Status |
+|---|---|---|---|
+| `animal` | **D-08** — mine ambience from the gaps in `gbif_tsavo_sounds`, making that source supply two classes exactly as Katsis does | notebook 02 | open |
+| `human_voice` | **D-14** — full-band Swahili, or drop the class (F-04) | download in progress | open |
+| residual, all classes | **D-02** — band-limit augmentation | notebook 02 | open |
+| **verification** | **D-13** — leave-one-source-out; the only test that catches *any* route, not just bandwidth | notebooks 06-07 | open |
+
+**Nothing here is solved yet beyond the Katsis pairing, which was inherited
+rather than engineered.** The probe (C-03) ruled out one route; it did not
+remove the opportunity.
+
 ---
 
 ## Decisions
@@ -1375,6 +1432,12 @@ accepted before downloading` for both, even with a valid key. This is a
 **per-dataset** gate that has to be clicked through the website while logged
 in — the API cannot accept terms on your behalf. Sent the two dataset URLs for
 manual accept; will retry the same API call once done.
+
+**Update 2026-09-14 evening:** terms accepted, downloads started via the
+website. `kenyan-swahili-read-speech.tar.gz` (1.6 GB) **complete** in
+`~/Downloads/`. Common Voice 26.0 Swahili (22.4 GB) **still downloading**,
+roughly 1.5% at time of writing. Neither is extracted into `data/acoustic/`
+yet.
 
 **Status:** key working, waiting on terms acceptance (2 clicks) on:
 - [cmocxuhkn00y4md07d8bllj2x](https://mozilladatacollective.com/datasets/cmocxuhkn00y4md07d8bllj2x)
