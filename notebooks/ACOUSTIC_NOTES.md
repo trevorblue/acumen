@@ -382,6 +382,44 @@ path.
 
 **Status:** confirmed dead end, do not revisit.
 
+### 2026-09-14 · Mozilla Data Collective key confirmed working, two datasets selected
+
+The key given earlier (rejected by Hugging Face) was never an HF key — it is a
+valid **Mozilla Data Collective** key, created under credential name "TREVOR".
+My earlier test was against the wrong service; the mismatch was mine, not a bad
+key.
+
+**API confirmed live:** `Authorization: Bearer <key>` against
+`https://mozilladatacollective.com/api/...`. Verified with `GET /datasets`,
+`GET /datasets/filters`, `GET /datasets/{id}` — all working, all public data
+matches what the site shows.
+
+**Search for locale `sw` returned three results:**
+
+| id | Name | Price | Size | Format | Notes |
+|---|---|---|---|---|---|
+| `cmt7e4pfp004nnz08j3shtpcx` | Free Form Sheng (code-switching) | **$10,500** | 87 MB | WAV | rejected — paid, and Sheng not pure Swahili |
+| `cmqim4c1000tmnr07zq3vwhor` | Common Voice Scripted Speech 26.0 — Swahili | free (CC0) | 22.4 GB | MP3 | crowd-sourced, many speakers, Swahili speakers worldwide |
+| `cmocxuhkn00y4md07d8bllj2x` | Read Speech in Kenyan Swahili (6h) | free (CC-BY-NC-4.0) | 1.7 GB | WAV | **single anonymous male speaker**, CLEAR Global / Gamayun kit, 4,700 utterances, Kenyan accent specifically |
+
+**Decision: pull both.** The Kenyan set is regionally closer to a real Tsavo
+deployment but is one speaker — on its own it risks teaching the model one
+voice rather than Swahili speech in general, the same shortcut problem in a
+new shape. Common Voice adds speaker diversity; the Kenyan set adds accent
+match. Together they cover each other's weakness.
+
+**Blocked on:** `POST /datasets/{id}/download` returns `403 Terms must be
+accepted before downloading` for both, even with a valid key. This is a
+**per-dataset** gate that has to be clicked through the website while logged
+in — the API cannot accept terms on your behalf. Sent the two dataset URLs for
+manual accept; will retry the same API call once done.
+
+**Status:** key working, waiting on terms acceptance (2 clicks) on:
+- [cmocxuhkn00y4md07d8bllj2x](https://mozilladatacollective.com/datasets/cmocxuhkn00y4md07d8bllj2x)
+- [cmqim4c1000tmnr07zq3vwhor](https://mozilladatacollective.com/datasets/cmqim4c1000tmnr07zq3vwhor)
+
+**Not recorded here:** the key itself.
+
 ---
 
 ## External data still to fetch
