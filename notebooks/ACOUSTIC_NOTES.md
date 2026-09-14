@@ -550,11 +550,30 @@ the class, and at that granularity `katsis_gunshot` and `katsis_background` are
 one source supplying two classes, not two sources supplying one each. Measured
 that way the baseline is lower than 100%.
 
-**To fix in the notebook:** compute the baseline over *rigs* rather than
-folders, with `katsis_*` collapsed into a single `katsis` source. Report both
-numbers and explain the difference, since the folder-level figure is still the
-honest upper bound on what a model could exploit if it could identify folders
-perfectly.
+**MEASURED 2026-09-14**, notebook 01 section 2.4c:
+
+```
+folder-level baseline (artefact) : 100.0%
+RIG-level baseline (honest)      :  85.9%
+```
+
+The 14-point gap is entirely the Katsis pairing. Rigs supplying more than one
+class, and therefore giving a model nothing when recognised:
+
+| Rig | Files | Classes supplied |
+|---|---:|---|
+| `katsis_audiomoth` | 35,982 | ambience **and** gunshot |
+
+Rigs supplying exactly one class, and therefore still exploitable:
+`xenocanto` (9,107), `freesound_ambience` (2,996), `nieves_acaron` (2,148),
+`gbif_tsavo_sounds` (2,033), `kaggle_firearms58` (1,450),
+`kaggle_gunshot_general` (851), `elephant_yamnet_repo` (313),
+`elephantvoices` (250), `swahili_callcenter` (6), `congo_soundscapes` (1).
+
+**Quote 85.9%, not 100%.** The folder figure restates the label map and an
+examiner could fairly dismiss it. The rig figure is defensible and names the
+mechanism. Both are reported side by side in the notebook with the difference
+explained.
 
 #### Remedies, mapped to the exposure
 
