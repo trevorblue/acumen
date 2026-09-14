@@ -346,7 +346,26 @@ logged in as the same account, at
 [huggingface.co/datasets/mozilla-foundation/common_voice_17_0](https://huggingface.co/datasets/mozilla-foundation/common_voice_17_0)
 before a token will actually authorise the download.
 
-**Status:** waiting on a corrected token.
+**Status:** superseded, see next entry — the download platform itself has moved.
+
+### 2026-09-14 · Correction: Common Voice moved to Mozilla Data Collective
+
+The `commonvoice.mozilla.org/en/datasets` flow referenced earlier in this file
+is **out of date**. Confirmed by web search: effective October 2025, Common
+Voice datasets (now at version 23.0, 149 languages, plus new "Spontaneous
+Speech" recordings) are distributed exclusively through **Mozilla Data
+Collective**, a separate platform from both the old Common Voice site and
+Hugging Face.
+
+**Correct source:**
+[datacollective.mozillafoundation.org/datasets](https://datacollective.mozillafoundation.org/datasets)
+
+Requires its own account and its own terms acceptance — **not** a Hugging Face
+account, and any key it issues will not be an `hf_...` token. Format not yet
+confirmed; will be verified against the right endpoint before use, same
+practice as the first (failed) attempt.
+
+**Status:** open, key format pending verification.
 
 ---
 
