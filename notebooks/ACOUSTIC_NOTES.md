@@ -70,7 +70,7 @@ well beyond the speech class.
 
 | # | Remedy | Entry | Fixes | Cost |
 |---|---|---|---|---|
-| 1 | Download full-band Swahili | acquisition log | the **cause** — no full-band speech exists in the corpus | a download |
+| 1 | Download full-band Swahili | **D-14**, acquisition log | the **cause** — no full-band speech exists in the corpus | a download |
 | 2 | Band-limit augmentation on **all** classes | **D-02** | the **shortcut** — bandwidth stops predicting the class | ~0.5 day |
 | 3 | Band-limited sources are train-only | **D-03** | keeps the confound out of reported numbers | one line |
 | 4 | Leave-one-source-out evaluation | **D-13** | **measures** whether any of the above worked | reporting protocol |
@@ -722,6 +722,38 @@ limitations section.
 number. Pooled accuracy hides exactly the failure this is designed to catch.
 
 **Status:** agreed, not yet implemented.
+
+---
+
+### D-14 · Full-band Swahili is the primary fix, with no substitute
+*2026-09-14* — remedy 1 of 4 for F-03
+
+Common Voice clips are recorded at **32 or 48 kHz**. Once `human_voice` is fed
+mostly by full-band audio, bandwidth stops being a reliable cue for that class,
+because the basis for the F-03 shortcut is removed from the data itself rather
+than masked.
+
+**This is the primary fix and there is no substitute for it.** The other three
+remedies each do something real, but none puts full-band speech in front of the
+model:
+
+- **D-02** makes the shortcut unusable, but the model still only ever hears
+  telephone-band speech, so it learns *speech below 4 kHz*
+- **D-03** keeps the confound out of reported numbers, but changes nothing about
+  what was learned
+- **D-13** measures the damage, but does not repair it
+
+An AudioMoth records full-band, and the upper half of a voice spectrum carries
+most of the consonant energy. Without remedy 1 the model is blind to half the
+signal it will actually meet.
+
+**The honest alternative**, if the download does not happen: drop `human_voice`
+from `config.yaml` alongside `vehicle` and `chainsaw` (F-04) and ship a model
+with fewer classes, stating why. That is defensible. Shipping a speech class
+trained only on 8 kHz telephone audio, without saying so, is not.
+
+**Status:** two datasets selected on Mozilla Data Collective, download pending
+terms acceptance. See the acquisition log.
 
 ---
 
