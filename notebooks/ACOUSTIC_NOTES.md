@@ -402,6 +402,116 @@ and 642 noise.**
 
 ---
 
+### F-14 · 256 files were unreachable because Windows stops at 260 characters
+*2026-09-14* — this was the "256 missing files" mystery, finally explained
+
+Counting the Vietnam corpus three different ways gave two different answers:
+
+| Method | Count |
+|---|---:|
+| `rglob("*.wav")` | 6,762 |
+| `rglob("*")` then check `.suffix` | **6,506** |
+| `os.walk` + `endswith` | 6,762 |
+
+The 256-file gap was not missing data. **256 files have full paths of 289 to 290
+characters, and Windows `os.stat()` fails above 260.** The files exist, are
+listed by some traversal methods, and cannot be opened by Python at all.
+
+Cause: a long repository path (`OneDrive/Desktop/Sentinel Soundscope Thesis/
+ACUMEN PROJECT/ACUMEN/...`), plus four levels of nesting inside the archive,
+plus ~130-character hex filenames.
+
+```
+...\clipsforzenodo\imagesvietnam_belize_clips\train\gunshot\
+5B9FE44F_3709e9f5ff-aa0a-4ba9-9e61-d64d96665276...wav     = 290 chars
+```
+
+**Remedy chosen (user selected option A of three):** rename the 256 offending
+files to `{first 8 chars of stem}__{8-hex digest of original relative path}.wav`,
+which is 22 characters. Every rename is recorded in
+`data/acoustic/vietnam_gunshot/_longpath_renames.csv`, and `clips.zip` is
+retained, so the change is fully reversible.
+
+**Options rejected:**
+- *Use the `\\?\` extended-length prefix everywhere.* Works for `os.stat`, but
+  librosa, TensorFlow data pipelines and other third-party readers frequently
+  break on extended-length paths. Would have to be threaded through every
+  loader forever.
+- *Drop the 256 files.* Simplest, but discards 6% of the Vietnam corpus for a
+  purely cosmetic reason.
+
+**Result:** 0 files over the limit, 0 files failing `os.stat`.
+
+**Generalise:** ingest should assert that every path it emits is under 260
+characters on Windows, and fail loudly rather than silently skipping. A file
+that cannot be opened must never be counted as present.
+
+### F-15 · Bandwidth splits the corpus along class lines, and resampling will not fix it
+*2026-09-14* — found by running notebook 01; generalises F-03 to the whole corpus
+
+Measured sample rates by source:
+
+| Source | Rate | Files |
+|---|---|---:|
+| `katsis_gunshot` | **8 kHz** | 7,787 |
+| `katsis_background` | **8 kHz** | 28,195 |
+| `congo_soundscapes` | **8 kHz** | 1 |
+| `vietnam_gunshot` | mixed 8 / 16 kHz | 4,365 |
+| `nieves_acaron` | 44.1 kHz | 2,148 |
+| `freesound_ambience` | mostly 48 kHz | 2,996 |
+| `gbif_tsavo_sounds` | 44.1 / 48 kHz | 2,033 |
+| `xenocanto_kenya` | 44.1 / 48 kHz | 9,063 |
+| `swahili_callcenter` | **8 kHz** | 6 |
+
+The split is not random. **Field recordings are 8 kHz; curated online archives
+are 44.1 or 48 kHz.** AudioMoth deployments routinely run at 8 kHz to conserve
+battery and storage, so Katsis being 8 kHz is a deliberate, realistic field
+setting rather than a defect. Xeno-Canto and GBIF contributors record on good
+equipment. The corpus therefore encodes *provenance* in its bandwidth.
+
+Sample rate against class:
+
+| Class | Rates observed | Verdict |
+|---|---|---|
+| gunshot | 8k, 16k, 44.1k, 48k | spans the range — **safe** |
+| ambience | 8k, 44.1k, 48k | spans the range — **safe** |
+| **animal** | 24k, 44.1k, 48k | **never below 16 kHz — confounded** |
+| **human_voice** | 8k only | **never above 8 kHz — confounded** (F-03) |
+
+**Why gunshot and ambience are safe:** Katsis supplies *both* at 8 kHz. The
+same-rig negatives (F-01) are doing exactly the job they were kept for, and
+bandwidth cannot separate those two classes.
+
+**Two classes remain separable by bandwidth alone**, in opposite directions.
+A model could score well on `animal` by detecting *"energy above 8 kHz exists"*
+and on `human_voice` by detecting *"nothing above 4 kHz"*, without learning
+either sound.
+
+**The trap: resampling does not fix this.** Normalising everything to 16 kHz
+(D-01) makes the *format* uniform but not the *content*:
+
+```
+Katsis      8 kHz  -> upsampled to 16 kHz  -> spectrum empty above 4 kHz
+Xeno-Canto 48 kHz  -> downsampled to 16 kHz -> spectrum full to 8 kHz
+```
+
+Both files are now 16 kHz arrays of identical shape. One has energy in the
+upper half and one does not. **The giveaway survives resampling intact.** Only
+augmentation removes it.
+
+**Remedy:** this is D-02 (band-limit augmentation on all classes), and F-15
+raises its status from "sensible precaution for the speech class" to
+**mandatory for the whole corpus**. Randomly low-passing animal and ambience
+clips is what stops high bandwidth predicting `animal`.
+
+**Also confirms the deployment argument for D-02:** if real Tsavo sensors run
+AudioMoths at 8 kHz as Katsis did, then the 44.1/48 kHz training material is
+the *unrealistic* part, and a model tuned to full-band audio would degrade in
+the field. Training with band-limit augmentation is closer to the deployment
+condition, not further from it.
+
+**Status:** open. D-02 upgraded from recommended to required.
+
 ---
 
 ## Decisions
@@ -427,7 +537,7 @@ per-source artefacts, which is F-02 by another route.
 ---
 
 ### D-02 · Band-limit augmentation on all classes
-*2026-09-14* — remedy for F-03, and independently motivated
+*2026-09-14* — remedy for F-03, **upgraded to MANDATORY by F-15**, and independently motivated
 
 Randomly low-pass a fraction of clips from **every** class during training:
 
@@ -821,6 +931,63 @@ trained only on 8 kHz telephone audio, without saying so, is not.
 
 **Status:** two datasets selected on Mozilla Data Collective, download pending
 terms acceptance. See the acquisition log.
+
+### D-15 · R1 redesigned as leave-one-corpus-out
+*2026-09-14* — remedies the n=87 problem in F-13
+
+**The constraint is real and cannot be engineered away.** Checking whether more
+Vietnamese clips could be recovered from the contaminated subset: 86 of the 87
+pure-Vietnam gunshots also appear in the mixed Vietnam+Belize folder, and the
+remaining 511 in that folder are Belize by elimination. So the mixed folder *is*
+separable, but separating it yields no additional Vietnamese audio. **87 is all
+the Vietnamese gunshots that exist here.**
+
+*(Useful side effect: those 511 identified Belize clips are additional Belize
+training material.)*
+
+**The redesign.** R1 was framed as "train Belize, test Vietnam", but the
+question it actually asks is:
+
+> Does the model learn *gunshots*, or does it learn *recording conditions*?
+
+Vietnam was only one way to ask that. There are five gunshot corpora, each from
+different equipment and settings, so the experiment becomes **five held-out
+domain tests instead of one**:
+
+| Fold | Train on | Test on | n (test gunshots) |
+|---|---|---|---:|
+| 1 | Nieves, Kaggle58, KaggleGen, Vietnam | **Katsis** | 7,787 |
+| 2 | Katsis, Kaggle58, KaggleGen, Vietnam | **Nieves-Acaron** | 2,148 |
+| 3 | Katsis, Nieves, KaggleGen, Vietnam | **Kaggle firearms58** | 1,450 |
+| 4 | Katsis, Nieves, Kaggle58, Vietnam | **Kaggle general** | 851 |
+| 5 | Katsis, Nieves, Kaggle58, KaggleGen | **Vietnam (pure only)** | 87 |
+
+**Why this is stronger than the original design:**
+
+1. **Five results rather than one.** Consistency across five held-out domains is
+   far better evidence of genuine transfer than a single country pair.
+2. **Four folds have healthy sample sizes.** The n=87 fold becomes one weak data
+   point among five rather than the entire experiment.
+3. **It uses only data already on disk.** No new acquisition.
+4. **It is a better thesis claim.** "Performance across five held-out recording
+   domains" beats "we tested one country pair", and it is exactly the question a
+   reviewer would ask about deployment in a sixth, unseen domain: Tsavo.
+5. **It doubles as the F-02 shortcut test.** If the model has learned recording
+   fingerprints rather than gunshots, every held-out fold collapses, and that is
+   visible immediately.
+
+**Constraints that carry over:**
+
+- **Fold 5 must use `imagesvietnamunbalanced_clips` only.** The mixed subset
+  contains Belize clips, so testing on it after training on Belize proves
+  nothing (F-13).
+- **Report confidence intervals on every fold**, and state n=87 plainly for
+  fold 5. A wide interval honestly reported is a result; a confident-sounding
+  number from 87 samples is not.
+- Reuse the D-12 protocol: cached embeddings, so five folds cost little more
+  than one.
+
+**Status:** agreed, declared in `config.yaml: acoustic.cross_domain`.
 
 ---
 

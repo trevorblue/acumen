@@ -126,6 +126,29 @@ acoustic:
     # Compute cost is a first-class result, not a footnote: on a battery-powered
     # AudioMoth a 1% accuracy gain at 2x energy may be the wrong engineering call.
 
+  # R1 redesigned: leave-one-corpus-out instead of a single Belize->Vietnam test.
+  # See ACOUSTIC_NOTES.md F-13 (Vietnam holds only 87 clean gunshots, and one of
+  # its subsets mixes in Belize clips) and D-15 (the redesign).
+  #
+  # The question R1 actually asks is "did the model learn gunshots, or did it
+  # learn recording conditions?". Five held-out domains answer that far better
+  # than one country pair, and four of the five have healthy sample sizes.
+  cross_domain:
+    method: leave_one_corpus_out
+    corpora:
+      - {name: katsis_gunshot,         test_gunshots: 7787}
+      - {name: nieves_acaron,          test_gunshots: 2148}
+      - {name: kaggle_firearms58,      test_gunshots: 1450}
+      - {name: kaggle_gunshot_general, test_gunshots: 851}
+      - {name: vietnam_gunshot,        test_gunshots: 87, subset: imagesvietnamunbalanced_clips}
+    # Fold 5 MUST use the unbalanced subset only. imagesvietnam_belize_clips
+    # contains Belize clips, so testing on it after training on Belize is
+    # circular and measures nothing.
+    report_confidence_intervals: true   # mandatory; n=87 on fold 5
+    ci_method: bootstrap
+    ci_resamples: 2000
+    reuse_cached_embeddings: true       # same mechanism as the R3 ablation
+
   # O16 — open-world detection. Established technique, NOT a novelty claim:
   # BioLingual and a Microsoft Research paper already do CLAP for bioacoustics
   # including gunshots. Ships as an implemented feature, framed as such.

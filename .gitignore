@@ -53,3 +53,6 @@ Thumbs.db
 .streamlit/secrets.toml
 .dashboard/
 SU-Thesis-Template-25/
+
+# Pasted research transcripts from other projects — not ACUMEN material
+notebooks/resarch.md
