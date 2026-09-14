@@ -1,0 +1,338 @@
+# Acoustic Branch — Working Notes
+
+Running record of everything we find out about the acoustic data and the
+acoustic model. Findings, corrections, decisions, and open questions.
+
+**Scope:** the acoustic branch only (Phase 2, plus the S5 audio side of the
+simulation in Phase 9a). Spatial findings go in `docs/DECISIONS_LOG.md`.
+
+**How to use this file:** append a dated entry whenever we learn something that
+would be expensive to rediscover. Corrections stay visible as corrections, they
+are not quietly edited away. Anything that hardens into a rule moves into
+`acoustic/ingest.py` or `docs/DECISIONS_LOG.md` and gets marked *promoted* here.
+
+Companion notebooks: [`01_acoustic_eda.ipynb`](01_acoustic_eda.ipynb) ·
+[`02_ingest_prototype.ipynb`](02_ingest_prototype.ipynb)
+
+---
+
+## Corpus inventory (measured 2026-09-14, read off disk)
+
+**15 source folders · 59,866 audio files · 25.2 GB**
+
+| Source | Ready | In zip | GB | Provisional class |
+|---|---:|---:|---:|---|
+| `katsis_background` | 0 | **28,195** | 1.31 | ambience — **same-rig negatives** |
+| `xenocanto_kenya` | 9,063 | 0 | 13.51 | animal_call |
+| `katsis_gunshot` | 7,787 | 0 | 0.50 | gunshot |
+| `vietnam_gunshot` | 0 | **6,762** | 0.40 | gunshot — cross-region test (R1) |
+| `freesound_ambience` | 2,996 | 0 | 4.53 | ambience |
+| `nieves_acaron` | 0 | **2,148** | 1.57 | gunshot |
+| `kaggle_firearms58` | 1,450 | 0 | 0.06 | gunshot |
+| `kaggle_gunshot_general` | 851 | 0 | 0.48 | gunshot |
+| `elephant_yamnet_repo` | 313 | 0 | 0.45 | animal_call |
+| `elephantvoices` | 250 | 0 | 0.09 | animal_call |
+| `xenocanto_mammals` | 44 | 0 | 0.11 | animal_call |
+| `swahili_callcenter` | 6 | 0 | 0.03 | human_voice — **band-limited, see F-03** |
+| `congo_soundscapes` | 1 | 0 | 1.38 | ambience — one 24 h file |
+| `esc50_hf` | 0 | 0 | 0.77 | multi-class, parquet |
+| `esc50` | 0 | 0 | 0.00 | **empty folder** |
+
+**22,761 usable now · 37,105 still archived (62% of the corpus).**
+
+### Class totals (by file count, provisional mapping)
+
+| Class | Files | Sources | Note |
+|---|---:|---|---|
+| ambience | 31,192 | 3 | dominated by Katsis background |
+| gunshot | 19,048 | 5 | genuinely abundant |
+| animal_call | 9,670 | 4 | |
+| human_voice | 6 files / **34 min** | 1 | band-limited, see F-03 |
+| **vehicle** | **0** | none | declared in `config.yaml`, unfed |
+| **chainsaw** | **0** | none | declared in `config.yaml`, unfed |
+
+---
+
+## Findings
+
+### F-01 · 62% of the corpus is still inside archives
+*2026-09-14*
+
+Three corpora were downloaded and verified but never extracted:
+`katsis_background` (1.3 GB), `nieves_acaron` (1.5 GB), `vietnam_gunshot`
+(396 MB). "Verified" in the dashboard means *the bytes are real audio*, not
+*ready to train on*. Those are different claims and the dashboard conflated them.
+
+`katsis_background` is the highest-value unblock: 28,195 negatives recorded on
+the **same AudioMoth deployment** as the Katsis gunshots. Same-rig negatives are
+the main structural defence against the source shortcut (F-02). Without them,
+every negative in the corpus comes off different equipment from every positive.
+
+```bash
+cd data/acoustic
+unzip katsis_background/background.zip                -d katsis_background/
+unzip nieves_acaron/edge-collected-gunshot-audio.zip  -d nieves_acaron/
+unzip vietnam_gunshot/clips.zip                       -d vietnam_gunshot/
+```
+
+**Status:** open.
+
+---
+
+### F-02 · `source` may be sufficient to predict the label
+*2026-09-14*
+
+Most classes are fed by sources that contain only that class. A classifier can
+then score highly by identifying **which recorder was used**, not what the sound
+is. It would collapse in Tsavo, where every clip comes off one rig.
+
+This is the reason `source` is a mandatory field on every record. Notebook 02
+computes the **accuracy achievable from `source` alone**; that number is the
+floor the audio model must clear by a wide margin, and it belongs in the thesis
+beside the headline accuracy.
+
+**Mitigations, in order of preference:**
+1. More than one source per class (extraction in F-01 helps: Katsis background
+   gives ambience a same-rig source)
+2. Leave-one-source-out evaluation
+3. At minimum, report per-source performance, never only the pooled number
+
+**Status:** open, measured in notebook 02.
+
+---
+
+### F-03 · `swahili_callcenter` is 8 kHz telephone audio
+*2026-09-14* — **supersedes an earlier wrong call, see C-01**
+
+Measured from the WAV headers:
+
+| File | Rate | Channels | Length |
+|---|---|---|---|
+| Sample 01, 2 speakers | 8000 Hz | mono | 5.0 min each |
+| Sample 02, 2 speakers | 8000 Hz | mono | 6.2 min each |
+| Sample 03, 2 speakers | 8000 Hz | mono | 5.8 min each |
+| **total** | | | **33.9 min** |
+
+Windowed at 3 s that is **677 clips**, or 1,355 with a 1.5 s hop. **Quantity was
+never the problem.**
+
+The problem is bandwidth. 8 kHz sampling means **nothing above 4 kHz exists** —
+it was filtered out at recording time. Upsampling to 16 kHz cannot recover it;
+the upper half of the spectrum stays empty.
+
+Since every other source is 16 kHz or higher, the model does not have to learn
+what Swahili speech sounds like. It can score 100% on `human_voice` by learning
+*"no energy above 4 kHz"*. Perfect on the test set, useless on an AudioMoth,
+which records full-band.
+
+**Status:** remedy decided, see D-02.
+
+---
+
+### F-04 · Two declared classes have no data
+*2026-09-14*
+
+`config.yaml` declares six classes:
+`gunshot, vehicle, chainsaw, human_voice, animal_call, ambience`.
+**`vehicle` and `chainsaw` have zero files mapped.**
+
+ESC-50 contains both (car horn, engine, train, helicopter, chainsaw), but the
+local copy is two parquet files with the audio embedded, and the plain `esc50/`
+folder is empty. Either decode the parquet, or fetch the original WAVs from
+[github.com/karolpiczak/ESC-50](https://github.com/karolpiczak/ESC-50) which
+also ships `meta/esc50.csv` with per-clip labels (needed anyway, since ESC-50 is
+multi-class and cannot take a single folder-level label).
+
+**Decide deliberately: feed both classes, or remove them from `config.yaml`.**
+Do not leave a class declared and unfed.
+
+**Status:** open.
+
+---
+
+### F-05 · Weak labels on positive classes
+*2026-09-14*
+
+A file labelled *gunshot* may be 10 seconds in which the shot occupies 0.3 s.
+Uniform windowing then produces roughly seven clips labelled `gunshot` that
+contain **no gunshot**, teaching the model that silence is a gunshot.
+
+**Proposed fix:** for positive classes, window around the detected energy onset
+rather than uniformly. Uniform windowing is fine for ambience and other
+negatives, where the label genuinely applies to the whole file.
+
+**Status:** open, not yet implemented in notebook 02.
+
+---
+
+## Decisions
+
+### D-01 · Normalisation contract
+*2026-09-14*
+
+Every clip, from every source, is reduced to the same shape before it reaches a
+model. This is what makes 15 heterogeneous corpora trainable as one set.
+
+```
+decode → resample to 16 kHz → average to mono → window to 3.0 s
+       → 48,000 float32 samples
+```
+
+Resampling must be **identical across sources**. Mixed resampling methods leave
+per-source artefacts, which is F-02 by another route.
+
+`config.yaml: acoustic.sample_rate = 16000`, `clip_seconds = 3.0`.
+
+**Status:** agreed. To be promoted into `acoustic/ingest.py`.
+
+---
+
+### D-02 · Band-limit augmentation on all classes
+*2026-09-14* — remedy for F-03, and independently motivated
+
+Randomly low-pass a fraction of clips from **every** class during training:
+
+```python
+def random_bandlimit(y, sr, p=0.3):
+    if np.random.rand() > p:
+        return y
+    cutoff = np.random.choice([3000, 4000, 6000, 8000])
+    sos = scipy.signal.butter(8, cutoff, "lowpass", fs=sr, output="sos")
+    return scipy.signal.sosfilt(sos, y).astype(np.float32)
+```
+
+Once every class sometimes arrives band-limited, bandwidth predicts nothing and
+the F-03 shortcut is dead by construction.
+
+**This is more than a patch.** Air absorbs high frequencies faster than low ones,
+so a gunshot **2 km away is genuinely band-limited** by the time it reaches a
+sensor: the crack becomes a thud. The corpus is almost entirely close-range
+recordings, so without this augmentation the classifier is tuned for gunshots at
+50 m and will miss them at distance. That is the actual deployment condition, and
+it is exactly what the S5 acoustic-propagation engine models, so the augmentation
+keeps the Tier A classifier and the simulation physically consistent.
+
+**Rejected alternative:** low-passing the entire corpus to 4 kHz so all classes
+match. It equalises the classes but discards the high-frequency transient content
+that makes a gunshot detectable at all.
+
+**Status:** agreed, not yet implemented.
+
+---
+
+### D-03 · Band-limited sources are train-only
+*2026-09-14*
+
+```python
+BAND_LIMITED = {"swahili_callcenter"}
+df.loc[df.source.isin(BAND_LIMITED), "split"] = "train"
+```
+
+Keeps a known confound out of every reported number. One line, do it regardless
+of what else is done.
+
+Also worth running leave-one-source-out: train without `swahili_callcenter`, test
+on it. If speech detection survives, the model learned *speech* rather than
+*bandwidth*, and that becomes a measured robustness result instead of a caveat.
+
+**Status:** agreed, not yet implemented.
+
+---
+
+### D-04 · Dedup hashes decoded audio, not file bytes
+*2026-09-14*
+
+The same recording saved as 44.1 kHz WAV in one corpus and 16 kHz FLAC in another
+has completely different bytes but identical content. Byte hashing would miss it,
+and the duplicate would land in train *and* test.
+
+Two passes: SHA-1 of the decoded, resampled, quantised samples for exact matches,
+plus a coarse quantised energy-envelope fingerprint for near matches (re-encodes,
+trims, gain changes).
+
+**Dedup runs before splitting, always.** Reversing that order silently inflates
+every number that follows.
+
+**Status:** prototyped in notebook 02.
+
+---
+
+### D-05 · Calibration split is held out chronologically
+*2026-09-14*
+
+Calibration takes the **latest** clips per class, not a random sample, and is
+never trained on. Calibration is what makes "0.8 means 0.8" true; training on it
+makes the calibration a lie. Chronological holdout also measures calibration
+under mild distribution shift rather than on a reshuffle of the same session.
+
+**Status:** prototyped in notebook 02.
+
+---
+
+### D-06 · The remedies and the download fix different problems
+*2026-09-14*
+
+Question raised: do the D-02 to D-04 remedies make the Common Voice download
+unnecessary? **No.** They address two separate failures.
+
+| | Problem | Fixed by |
+|---|---|---|
+| 1 | The model can *cheat* — bandwidth alone identifies `human_voice` | **D-02 augmentation** (and D-03, D-04) |
+| 2 | The model has never *seen* full-band speech | **only the download** |
+
+After D-02 the shortcut is gone, so the model is forced to learn what speech
+actually sounds like. But the only speech it has is telephone-band, so it learns
+*speech below 4 kHz*. An AudioMoth in the field records full-band, where the
+upper half of a voice spectrum carries most of the consonant energy. The model
+would be genuinely blind to half the signal it will meet.
+
+**Priority, given `human_voice` is a secondary class and gunshot is the core claim:**
+
+- **D-02 and D-03 are do-regardless.** D-03 is one line. D-02 is justified on its
+  own terms by distance attenuation and would be worth implementing even if the
+  speech class were deleted entirely.
+- **The download is required only if `human_voice` is to be a working class.**
+  The honest alternative is to drop `human_voice` from `config.yaml` alongside
+  `vehicle` and `chainsaw` (F-04) and ship a four-class model, stating why.
+- **D-04 is reporting discipline**, do it when writing up.
+
+**Status:** agreed. Download pending.
+
+---
+
+## Corrections
+
+### C-01 · "human_voice has 6 files, not trainable"
+*2026-09-14*
+
+**Wrong.** I judged the class on file count. Those 6 files are 34 minutes of
+audio, which windows into 677 to 1,355 clips — comfortably enough to train a
+class. The real defect is bandwidth, not quantity (F-03).
+
+**Lesson:** for audio, file count is close to meaningless. Measure **duration**.
+One 24-hour file (`congo_soundscapes`) outweighs 9,000 short clips.
+
+---
+
+## Open questions
+
+- [ ] Do `vehicle` and `chainsaw` stay in `config.yaml`? (F-04)
+- [ ] Onset-aware windowing for positive classes — implement or defer? (F-05)
+- [ ] What is the source-only baseline accuracy on the full corpus? (F-02)
+- [ ] Does Congo soundscape need per-window screening, or is all 24 h usable as
+      ambience? It is real forest audio, so it may contain non-ambience events.
+- [ ] Xeno-Canto recordings are weakly labelled by species, with variable
+      lead-in silence. Same F-05 problem, different class.
+- [ ] Is BirdNET's expected input identical to YAMNet's (16 kHz, 3 s)? If not,
+      the normalisation contract D-01 needs a per-backbone branch.
+
+---
+
+## External data still to fetch
+
+| What | Where | Why |
+|---|---|---|
+| **Common Voice Swahili** | [commonvoice.mozilla.org/en/datasets](https://commonvoice.mozilla.org/en/datasets) — pick Swahili, newest version, enter email, accept terms | Full-band speech to replace the 8 kHz call-centre audio as the primary `human_voice` source (F-03) |
+| **ESC-50** | [github.com/karolpiczak/ESC-50](https://github.com/karolpiczak/ESC-50) | The only source for `vehicle` and `chainsaw` (F-04); ships per-clip labels |
+
+Save both under `data/acoustic/<source_name>/`, matching the existing layout.
