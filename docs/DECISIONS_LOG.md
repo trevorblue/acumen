@@ -11,6 +11,102 @@
 
 ---
 
+## 2026-09-15 — The acoustic corpus has a loudness shortcut, and how it was nearly missed
+
+### Probing for spurious correlations: bandwidth ruled out, loudness confirmed
+
+**Question/Issue:** Notebook 01 established that folder identity predicts the
+class label at 100%, which is tautological — our labelling policy *is* a
+function `folder → class`, so `H(Y | folder) = 0` by construction. The real
+question is what a model could exploit *from the waveform itself*. Recomputing
+the baseline over recording **rigs** rather than folders gave 85.9%, an honest
+upper bound. But a bound is not a mechanism. Which concrete acoustic feature
+carries the leak?
+
+**Reasoning:** The method used was a **probe** — train a trivial classifier
+(logistic regression, 5-fold stratified CV) on one suspected feature *alone*.
+If it beats the majority-class baseline, a real model can exploit that feature
+without learning what anything sounds like.
+
+Probe 1 tested **bandwidth** (95% spectral rolloff, energy above 4 kHz), on the
+theory that the 8 kHz Katsis sources would be trivially separable from the
+44.1 kHz Kaggle ones even after resampling. Result: **37.9% against 41.6%
+chance** — *below* chance. Class means for high-frequency energy overlap almost
+completely (ambience 0.140, gunshot 0.143). Bandwidth is not the shortcut.
+
+**That negative result was then over-read** into "the corpus is largely safe",
+which does not follow. A negative probe rules out **one feature**, not the
+hypothesis. Worse, the evidence for the actual culprit had been printed by
+§2.4b since the first run, in a `peak_med` column that was read past: peak
+amplitude varies roughly **15×** across sources.
+
+Probe 2 tested **loudness** (peak, RMS, dBFS, crest factor — four numbers, none
+describing content):
+
+```
+chance (majority class)         : 41.6%
+bandwidth-only probe            : 37.9%   <- no shortcut
+LOUDNESS-only probe             : 59.7%   <- +18.1%, CONFIRMED
+loudness -> SOURCE identity     : 29.5%   (chance 8.3% over 12 sources)
+```
+
+Loudness tracks class directly: ambience 0.063 median peak, gunshot 0.642 —
+gunshots are ~10× louder *in this corpus*. That is a fact about gain settings,
+microphone sensitivity, capture distance and publisher normalisation. It is a
+property of the recording chain, not of gunshots.
+
+**Why this matters more than the bandwidth confound would have.** In
+deployment, loudness is governed by **distance**. A gunshot 2 km from the sensor
+arrives quiet; wind against the microphone arrives loud. A model that has
+learned "loud implies gunshot" fails precisely on the distant shots the system
+exists to catch, while firing on nearby weather — strong in training, inverted
+in the field. The numbers make the irony explicit: the two *quietest* sources
+are `katsis_gunshot` and `katsis_background` (~-40 dBFS), the only genuine
+AudioMoth field recordings in the corpus; the two loudest are curated Kaggle
+sets. The corpus teaches "loud equals gunshot" while its only field-realistic
+gunshots are the quiet ones.
+
+**Decision (D-16):** two measures, applied together.
+
+1. **Per-clip RMS normalisation during ingest**, which removes absolute level
+   as a usable feature exactly as resampling removes sample rate.
+2. **Random gain augmentation** (-20 to +6 dB) on top, because normalisation
+   standardises the corpus but leaves the model with no experience of varying
+   levels. This also models the real deployment condition and composes with
+   band-limiting (D-02) to approximate genuine distance attenuation — the same
+   physics the S5 propagation engine simulates, keeping classifier and
+   simulation consistent.
+
+**This amends D-01.** The ingest normalisation contract specified sample rate,
+channel count and duration but said *nothing about amplitude*. That omission is
+what allowed the confound.
+
+**Limitation accepted deliberately:** loudness is not purely nuisance — a
+near-field gunshot genuinely is loud, and normalisation discards that signal
+along with the confound. Accepted because the signal is unreliable in
+deployment (it encodes distance, not class) while the confound is systematic.
+To be stated in the thesis rather than left implicit.
+
+**Two methodological lessons worth not re-learning:**
+
+- A negative probe result rules out one feature, not the hypothesis. Probe each
+  suspected feature separately.
+- Probe the features **the data itself points at**. The §2.4b table had been
+  printing the answer all along; the failure was in reading, not measurement.
+
+**Status:** confirmed and documented. Both probes now live in notebook 01
+(§2.4e bandwidth, §2.4f loudness) so they are reproducible rather than one-off
+scripts; **59.7%** is recorded as the "before" number (729 clips, 12 sources).
+An earlier scratchpad run of the same probe gave 56.4% on a different file
+sample — sampling noise, not a methodological difference; the notebook figure
+is the one to cite. Remedy to be implemented in
+notebook 02 and `acoustic/ingest.py`, and verified by re-running §2.4f on
+normalised audio — it should fall back to chance. Full detail in
+[`notebooks/ACOUSTIC_NOTES.md`](../notebooks/ACOUSTIC_NOTES.md) as **F-19** and
+**D-16**.
+
+---
+
 ## 2026-09-09 (later)
 
 ### Mining the original HTML blueprints: 35 ideas audited, novelty-checked, integrated or reconciled

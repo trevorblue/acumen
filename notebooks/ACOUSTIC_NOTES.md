@@ -682,38 +682,54 @@ and nothing about content: peak, RMS, dBFS, crest factor.
 ```
 chance (majority class)       :  41.6%
 bandwidth-only probe          :  37.9%     <- no shortcut
-LOUDNESS-only probe           :  56.4%     <- +14.8%, SHORTCUT CONFIRMED
-predicting SOURCE from loudness: 29.1%     (chance 8.3% over 12 sources)
+LOUDNESS-only probe           :  59.7%     <- +18.1%, SHORTCUT CONFIRMED
+predicting SOURCE from loudness: 29.5%     (chance 8.3% over 12 sources)
 ```
+
+> **Which numbers to quote.** The figures above are notebook 01 §2.4f, 729 clips
+> over 12 sources. An earlier scratchpad run of the same probe gave 56.4% /
+> +14.8%; it sampled different files, so the two differ by sampling noise, not
+> method. **Cite 59.7%** — it is the reproducible one. The conclusion is
+> unchanged and slightly stronger.
 
 **Median peak amplitude by source** — this is the fingerprint:
 
-| Source | peak | dBFS |
-|---|---:|---:|
-| `katsis_gunshot` | **0.057** | -39.5 |
-| `katsis_background` | 0.063 | -40.0 |
-| `freesound_ambience` | 0.095 | -36.9 |
-| `xenocanto_kenya` | 0.158 | -35.6 |
-| `gbif_tsavo_sounds` | 0.190 | -37.7 |
-| `nieves_acaron` | 0.265 | -43.4 |
-| `xenocanto_mammals` | 0.350 | -29.5 |
-| `elephant_yamnet_repo` | 0.431 | -22.7 |
-| `elephantvoices` | 0.457 | -22.2 |
-| `swahili_callcenter` | 0.554 | -26.5 |
-| `kaggle_gunshot_general` | 0.781 | -17.2 |
-| `kaggle_firearms58` | **0.859** | -19.1 |
+| Source | peak | RMS | dBFS |
+|---|---:|---:|---:|
+| `katsis_gunshot` | **0.055** | 0.0099 | -40.1 |
+| `katsis_background` | 0.059 | 0.0116 | -38.7 |
+| `freesound_ambience` | 0.074 | 0.0116 | -38.7 |
+| `gbif_tsavo_sounds` | 0.187 | 0.0165 | -35.7 |
+| `xenocanto_kenya` | 0.191 | 0.0189 | -34.4 |
+| `xenocanto_mammals` | 0.350 | 0.0340 | -29.5 |
+| `elephantvoices` | 0.380 | 0.0697 | -23.1 |
+| `nieves_acaron` | 0.444 | 0.0117 | -38.8 |
+| `elephant_yamnet_repo` | 0.521 | 0.0898 | -20.9 |
+| `swahili_callcenter` | 0.554 | 0.0475 | -26.5 |
+| `kaggle_gunshot_general` | 0.778 | 0.1512 | -16.4 |
+| `kaggle_firearms58` | **0.844** | 0.1349 | -17.4 |
+
+Spread: **15.4x** between quietest and loudest source.
 
 **And it aligns with class:**
 
-| Class | median peak |
-|---|---:|
-| ambience | 0.073 |
-| animal | 0.300 |
-| human_voice | 0.554 |
-| **gunshot** | **0.640** |
+| Class | median peak | dBFS | crest |
+|---|---:|---:|---:|
+| ambience | 0.063 | -38.7 | 5.5 |
+| animal | 0.309 | -29.2 | 7.6 |
+| human_voice | 0.554 | -26.5 | 11.7 |
+| **gunshot** | **0.642** | -24.4 | 6.3 |
 
-Gunshots are roughly **9x louder than ambience** in this corpus. Per-class
-recall from loudness alone: gunshot 0.536, animal 0.706.
+Gunshots are roughly **10x louder than ambience** in this corpus. Per-class
+recall from loudness alone: animal 0.716, gunshot 0.575, ambience 0.407.
+`human_voice` scores 0.000 on **6 clips**, which is not evidence either way.
+
+**One source worth noting: `nieves_acaron`.** It has the fourth-highest peak
+(0.444) but an RMS near the *quietest* sources (0.0117, -38.8 dBFS). High peak,
+low average energy means isolated sharp transients in otherwise quiet audio —
+event-clipped gunshots with real silence around them. It is a reminder that peak
+and RMS are not interchangeable, and that a single loudness statistic would have
+mischaracterised this source in either direction.
 
 **Why this is worse than the bandwidth confound would have been.**
 
@@ -739,7 +755,10 @@ was wrong. Probe each suspected feature separately, and probe the ones the data
 itself points at: the §2.4b table had been printing the answer since the first
 run.
 
-**Status:** confirmed, remedy in D-16.
+**Status:** confirmed, remedy in D-16. The probe now lives in notebook 01 as
+**§2.4f**, alongside the bandwidth probe it corrects, so the result is
+reproducible rather than a one-off script. §4.3 of the notebook carries the
+caveat that made this finding late; §4.3b carries the numbers.
 
 ---
 
@@ -1253,7 +1272,9 @@ band-limiting (D-02), it models the real deployment condition: the same event
 arrives at very different amplitudes depending on range.
 
 **Verification:** re-run the loudness probe on normalised audio. It should fall
-to chance. Record both numbers, before and after — 56.4% is the "before".
+to chance. Record both numbers, before and after — **59.7%** is the "before"
+(notebook 01 §2.4f; an earlier scratchpad run gave 56.4% on a different file
+sample, so quote the notebook figure).
 
 **Interaction with D-02 and O13.** Distance attenuates high frequencies *and*
 reduces amplitude. Band-limiting without gain reduction models half the effect.
