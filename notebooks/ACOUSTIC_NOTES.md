@@ -328,6 +328,28 @@ One 24-hour file (`congo_soundscapes`) outweighs 9,000 short clips.
 
 ---
 
+## Acquisition log
+
+### 2026-09-14 · Common Voice Swahili — first token attempt failed
+
+A key was supplied for the Hugging Face download. Verified against
+`huggingface.co/api/whoami-v2` before use: **rejected, HTTP 401**. The string
+was 64 lowercase hex characters with no `hf_` prefix — not the shape of a real
+HF access token (`hf_` + ~37 chars). Likely copied from the wrong place, or is
+a key for a different service.
+
+**Not recorded here:** the key itself. Never committed, never logged.
+
+Correct token source: [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens),
+role "Read" is sufficient. Also requires accepting the dataset terms once,
+logged in as the same account, at
+[huggingface.co/datasets/mozilla-foundation/common_voice_17_0](https://huggingface.co/datasets/mozilla-foundation/common_voice_17_0)
+before a token will actually authorise the download.
+
+**Status:** waiting on a corrected token.
+
+---
+
 ## External data still to fetch
 
 | What | Where | Why |
