@@ -447,7 +447,7 @@ characters on Windows, and fail loudly rather than silently skipping. A file
 that cannot be opened must never be counted as present.
 
 ### F-15 · Bandwidth splits the corpus along class lines, and resampling will not fix it
-*2026-09-14* — found by running notebook 01; generalises F-03 to the whole corpus
+*2026-09-14* — found by running notebook 01. **Mechanism confirmed, magnitude WRONG: see C-03, which measured the effect as below chance.**
 
 Measured sample rates by source:
 
@@ -537,7 +537,7 @@ per-source artefacts, which is F-02 by another route.
 ---
 
 ### D-02 · Band-limit augmentation on all classes
-*2026-09-14* — remedy for F-03, **upgraded to MANDATORY by F-15**, and independently motivated
+*2026-09-14* — remedy for F-03. Briefly marked mandatory by F-15, then returned to **recommended** by the measurement in C-03. Independently motivated by distance attenuation.
 
 Randomly low-pass a fraction of clips from **every** class during training:
 
@@ -1140,6 +1140,76 @@ corroboration when a human-origin class also fires, which is the fusion-layer
 answer to "human interruption or ordinary animal activity".
 
 ---
+
+### C-03 · F-15 overstated the bandwidth shortcut; the probe measured it as absent
+*2026-09-14* — remedy 1 of 5, applied, and it corrected a claim I had made from reasoning alone
+
+**What I claimed (F-15):** field audio is 8 kHz and curated archives are
+44.1/48 kHz, so bandwidth encodes provenance; `animal` is never below 16 kHz
+and `human_voice` never above 8 kHz; therefore a model could score well on
+those classes without learning sound. I upgraded D-02 from *recommended* to
+**mandatory** on that basis.
+
+**What the probe measured.** Two features per clip and nothing else, both
+describing only where spectral energy stops (95% rolloff, and fraction of
+energy above 4 kHz), loaded exactly as ingest will load them — resampled to
+16 kHz — so the probe tests the shortcut that *survives resampling*:
+
+```
+chance (predict majority class) :  41.6%
+BANDWIDTH-ONLY PROBE            :  37.9%     <- BELOW chance
+source-only baseline (folder)   : 100.0%
+```
+
+729 clips, four classes, 5-fold stratified cross-validation.
+
+Per-class recall from bandwidth alone:
+
+| Class | Recall | n |
+|---|---:|---:|
+| ambience | 0.000 | 140 |
+| animal | 0.561 | 303 |
+| gunshot | 0.364 | 280 |
+| human_voice | 0.667 | 6 |
+
+**Why the reasoning failed.** It was right about the *mechanism* and wrong
+about the *magnitude*, for a reason already sitting in the notes: **Katsis
+supplies both gunshot and ambience at 8 kHz.** Those two classes are 420 of the
+729 clips, and both span the full bandwidth range, so bandwidth cannot separate
+the bulk of the corpus. The same-rig negatives kept for F-01/F-02 turn out to
+have neutralised F-15 as a side effect.
+
+Residual signal does exist for `animal` (0.561 recall against ~0.416 chance),
+which is the part of F-15 that was real. `human_voice` scores 0.667 on **six
+clips**, which is noise, not evidence.
+
+**What changes:**
+
+- **D-02 returns to *recommended*, not mandatory.** It stays worth doing: it is
+  cheap, it is independently justified by distance attenuation (a gunshot 2 km
+  away is genuinely band-limited), and it removes the residual `animal` signal.
+  But it is no longer load-bearing.
+- **Remedy 3 (downsample everything to 8 kHz) is not justified by this
+  evidence.** It would discard 4-8 kHz content across the whole corpus to fix a
+  problem measured at below chance. Park it unless the hardware decision makes
+  8 kHz the deployment reality anyway.
+- **Remedy 4 (domain-adversarial training) is not justified either**, on this
+  evidence. That is roughly a week of work avoided.
+
+**What does NOT change.** The **source-only baseline is still 100%** (F-02).
+Bandwidth is not how a model would cheat, but *something* about source identity
+still identifies the class perfectly. A neural network sees the full spectrum,
+not two summary numbers, and can extract far subtler fingerprints — room tone,
+microphone response, codec artefacts. **The probe rules out one specific
+cheat, not cheating in general.** D-13 (leave-one-source-out) remains the only
+remedy that tests for the general case.
+
+**Method note for the thesis.** The probe is a cheap, general technique worth
+describing in Chapter 3: before training, ask whether a trivial model using
+only a suspected shortcut feature can predict the label. It costs minutes and
+it either confirms a hazard or, as here, prevents weeks of unnecessary
+mitigation. Re-run it on augmented audio to demonstrate that an augmentation
+actually removed what it was meant to remove.
 
 ---
 
