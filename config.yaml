@@ -15,7 +15,89 @@ acoustic:
   sample_rate: 16000
   clip_seconds: 3.0
   backbones: [yamnet, birdnet]      # R3 ablation runs each alone + both
-  classes: [gunshot, vehicle, chainsaw, human_voice, animal_call, ambience]
+
+  # Multi-LABEL, not multi-class: every clip gets an independent 0-1 score per
+  # class, so several can be true at once (a gunshot over wind over birdsong).
+  # See ACOUSTIC_NOTES.md F-06/D-07 — softmax would force these to sum to 1,
+  # which is wrong for field audio where sounds genuinely overlap.
+  head_activation: sigmoid
+  loss: binary_crossentropy
+
+  # 7 trained classes. Reconciled against the detection table in
+  # ACUMEN_Master_Blueprint_v3.html — see ACOUSTIC_NOTES.md F-10/D-09.
+  # animal_call was previously ONE class; the blueprint distinguishes
+  # "Animal Distress (wildlife under threat)" from "Predator-Prey (normal
+  # wildlife activity, no action)", which carry OPPOSITE operational meanings.
+  classes:
+    - gunshot
+    - vehicle
+    - chainsaw
+    - human_voice
+    - animal_distress     # wildlife under threat/injured -> welfare check
+    - animal_normal       # predator-prey, contact calls, song -> no action
+    - ambience
+
+  # Which detections mean danger. Without this the model can NAME a sound but
+  # has no idea whether it matters. Each verdict maps to a blueprint action.
+  threat_map:
+    gunshot:         threat           # human-origin -> dispatch
+    vehicle:         threat           # unauthorised vehicle -> track and intercept
+    chainsaw:        threat           # illegal logging -> investigate
+    human_voice:     threat           # human presence -> verify authorisation
+    animal_distress: threat_evidence  # indirect; corroborates, never alerts alone
+    animal_normal:   normal           # confirms wildlife presence -> no action
+    ambience:        normal           # baseline material
+
+  # p_acoustic = P(a human-origin sound is present), NOT P(gunshot) alone.
+  # noisy-OR over every class whose verdict is "threat": any one of them firing
+  # raises risk, several firing together raises it further.
+  risk_aggregation: noisy_or
+  risk_classes: [gunshot, vehicle, chainsaw, human_voice]
+
+  # Two detectors that need NO training data, only arithmetic.
+  # Blueprint: "The normal Tsavo soundscape at 2am has a baseline energy level
+  # from insect noise, wind, and distant animal calls. When humans approach,
+  # animals go quiet. This sudden drop is detectable with simple threshold logic."
+  rule_detectors:
+    silence_anomaly:
+      method: energy_drop_vs_rolling_baseline
+      baseline_window_days: 14        # per sensor, per hour-of-day
+      z_threshold: 3.0                # RESEARCH CHOICE — tune on simulated scenarios
+    unknown_anomaly:
+      method: all_class_scores_below  # nothing known matches -> flag for review
+      threshold: 0.25                 # RESEARCH CHOICE — tune against abstention rate
+
+  # Augmentation. Applied to ALL classes so no class is identifiable by
+  # recording quality alone — see ACOUSTIC_NOTES.md D-02, F-03.
+  augmentation:
+    band_limit:
+      probability: 0.3
+      cutoffs_hz: [3000, 4000, 6000, 8000]   # also models distance attenuation
+    real_audio_mixing:                        # O13, pulled into Phase 2
+      enabled: true
+      backgrounds: [xenocanto_kenya, gbif_tsavo_sounds]
+      snr_db_range: [-5, 20]
+
+  # O22 — report reduced reliability under rain/wind rather than a flat number.
+  weather_adjusted_confidence:
+    enabled: true
+    source: chirps                    # already on disk, 67 months
+    penalty_heavy_rain: 0.35          # RESEARCH CHOICE — justify in thesis
+    penalty_high_wind: 0.20
+
+  # O16 — open-world detection. Established technique, NOT a novelty claim:
+  # BioLingual and a Microsoft Research paper already do CLAP for bioacoustics
+  # including gunshots. Ships as an implemented feature, framed as such.
+  open_world:
+    autoencoder:
+      enabled: true
+      train_on: [ambience]            # normal background ONLY
+      flag_if_reconstruction_error_above_percentile: 99
+    clap_zero_shot:
+      enabled: true
+      model: laion/clap-htsat-unfused
+      prompts: ["a gunshot", "a chainsaw", "a vehicle engine",
+                "people talking", "an animal in distress"]
 
 spatial:
   grid_resolution_m: 500            # RESEARCH CHOICE — confirm before Phase 3

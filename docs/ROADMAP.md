@@ -71,6 +71,42 @@ O5-O7 strengthen the thesis but are not novelty claims. O8-O15 are the
 simulation-borne objectives; see `docs/NOVELTY.md` for why each is capped at
 "claim modestly."
 
+### Phase 2 scope expansion (2026-09-14)
+
+O16, O19 and O22 were labelled optional. **All three are promoted to Phase 2
+core** at the researcher's direction. The "optional" label reflected novelty
+status and time, not difficulty; none of them is hard, and two are close to
+free.
+
+**The full Phase 2 acoustic build, in dependency order:**
+
+| # | Item | Effort | Depends on |
+|---|---|---|---|
+| 1 | 7-class dual-backbone classifier (sigmoid, multi-label) | ~2 wk | ingest |
+| 2 | `threat_map` + noisy-OR risk aggregation | ~1 d | 1 |
+| 3 | **O19 silence anomaly** | **~0.5 d** | nothing, buildable today |
+| 4 | **O22 weather-adjusted confidence** | ~1 d | CHIRPS (on disk) |
+| 5 | Onset-aware windowing (F-05) | ~2 d | ingest |
+| 6 | Band-limit augmentation (D-02) | ~0.5 d | ingest |
+| 7 | Real-audio mixing (O13) | ~2 d | ambience set (D-08) |
+| 8 | R3 ablation | ~3 d | 1 |
+| 9 | R1 cross-region | ~2 d | 1 |
+| 10 | **O16a autoencoder anomaly** | ~4 d | clean ambience set |
+| 11 | **O16b CLAP zero-shot** | ~3 d | nothing, pretrained drop-in |
+
+**Roughly 5 to 6 weeks.** Phase 2 was previously scoped at about two.
+
+**Framing constraint on O16:** CLAP for bioacoustics is already published
+(BioLingual; a Microsoft Research paper benchmarks it on gunshots among
+others). It ships as *an established technique implemented for this domain*,
+never as a contribution. Framed that way it strengthens the system at no cost
+to defensibility; framed as novel it is indefensible.
+
+**Scope risk, recorded once:** Phases 4 to 8 carry the actual thesis claims
+(N1 calibrated abstaining fusion, N2 lead time, N3 counterfactuals). If Phase 2
+consumes the calendar those get squeezed. Items 10 and 11 are the detachable
+ones; dropping them still leaves anomaly detection covered by O19.
+
 ### Reclassification of Phase 9 (2026-09-13)
 
 Phase 9 was previously labelled wholly "optional." That labelling was wrong
@@ -107,13 +143,13 @@ owned, not novel.
 
 | # | Objective | Prior art / basis | Phase |
 |---|---|---|---|
-| O16 | Add open-world acoustic detection: an autoencoder trained only on normal background soundscape (flags anything that reconstructs poorly, without needing to know what it is), plus CLAP-based zero-shot detection from a text description for a threat type never in training | Autoencoder anomalous-sound detection is established (mostly industrial-audio literature). CLAP for bioacoustics is **already done**: BioLingual (`github.com/david-rx/BioLingual`) and a Microsoft Research paper benchmark exactly this across birds/frogs/whales/gunshots | 9 (optional) |
+| O16 | **[PROMOTED TO PHASE 2 CORE, 2026-09-14]** Add open-world acoustic detection: an autoencoder trained only on normal background soundscape (flags anything that reconstructs poorly, without needing to know what it is), plus CLAP-based zero-shot detection from a text description for a threat type never in training | Autoencoder anomalous-sound detection is established (mostly industrial-audio literature). CLAP for bioacoustics is **already done**: BioLingual (`github.com/david-rx/BioLingual`) and a Microsoft Research paper benchmark exactly this across birds/frogs/whales/gunshots. **Ships as an implemented feature framed as established technique, never as a contribution.** | **2 (core)** |
 | O17 | Add a real-time behavioural-disturbance signal from GPS-collar movement data (path deviation, speed spike, herd scatter) as an extra input to the fusion score | **This is de Knegt et al. (2021) again** — already our closest cited precedent (Chapter 1). Framing this as a new signal rather than a re-implementation of the cited paper would be indefensible | 9 (optional) |
 | O18 | Add a live, continuously-updating "which zones are under-covered right now" dashboard for commanders, distinct from the static risk map | Dynamic, risk-based patrol deployment is not new — PAWS itself does game-theoretic patrol planning; more recent work (SmartPatrol, robust RL for green security) does live risk-based deployment | 9 (optional) |
-| O19 | Add environmental/silence-anomaly detection — flag when the acoustic baseline itself changes (e.g. sudden animal silence), not just discrete events | Not independently checked; framed by the source as an operational feature, not a claimed contribution | 9 (optional) |
+| O19 | **[PROMOTED TO PHASE 2 CORE, 2026-09-14]** Add environmental/silence-anomaly detection — flag when the acoustic baseline itself changes (e.g. sudden animal silence), not just discrete events | Not independently checked; framed by the source as an operational feature, not a claimed contribution. **Requires no training data at all** — rolling per-sensor energy baseline plus a threshold, roughly half a day of work. | **2 (core)** |
 | O20 | Add a species-specific hard-rule override to the cost-aware alerting layer (e.g. a rhino-zone detection always escalates regardless of score) | Extends S1 (cost-aware alerting) rather than adding a new mechanism | 5 |
 | O21 | Add a temporal risk multiplier — adjust the spatial risk score by hour, lunar phase, and season, using data already on disk | Free to compute from existing GEE/CHIRPS data; not independently novelty-checked | 3 (optional) |
-| O22 | Add weather-adjusted acoustic confidence — report reduced reliability under rain/wind rather than a flat confidence number | Self-contained, cheap; not independently novelty-checked | 2 (optional) |
+| O22 | **[PROMOTED TO PHASE 2 CORE, 2026-09-14]** Add weather-adjusted acoustic confidence — report reduced reliability under rain/wind rather than a flat confidence number | Self-contained, cheap; not independently novelty-checked. CHIRPS rainfall already on disk. | **2 (core)** |
 | O23 | Add a template-based natural-language alert narrative, converting the counterfactual/SHAP output into one operational sentence | Trivial (slot-filling, not new AI); improves usability of N3's output, doesn't extend its claim | 7 |
 | O24 | Design (not build, until real sensors exist) a sensor-network health monitor distinguishing "no signal" from "no threat" | Meaningless without a real deployed network — design the schema now, defer implementation | 9 (optional, design-only) |
 

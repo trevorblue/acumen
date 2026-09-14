@@ -381,7 +381,10 @@ alarm call does not encode its own cause. Attributing the cause requires
 co-occurrence with a human-origin detection, which is a fusion-layer job, not a
 classifier job.
 
-**Status:** proposed, needs sign-off before `config.yaml` is changed.
+**Status:** **IMPLEMENTED 2026-09-14** in `config.yaml`. Seven classes, sigmoid
+head, `threat_map`, `risk_aggregation: noisy_or` over the four human-origin
+classes, and both rule detectors are now declared in config. Still to build:
+the code that reads them.
 
 ---
 
@@ -397,6 +400,42 @@ Belongs in the thesis limitations section, stated plainly rather than left for
 an examiner to raise.
 
 **Status:** limitation, accepted and to be documented.
+
+---
+
+### D-10 · Build everything, including the previously-optional items
+*2026-09-14* — researcher direction
+
+O16 (autoencoder + CLAP zero-shot), O19 (silence anomaly) and O22
+(weather-adjusted confidence) are **promoted from optional Phase 9 to core
+Phase 2**. The optional label reflected novelty status and time, not
+difficulty.
+
+Also now implemented in `config.yaml` rather than merely proposed:
+
+- 7 classes with `animal_call` split into `animal_distress` / `animal_normal`
+- `head_activation: sigmoid`, `loss: binary_crossentropy` (D-07)
+- `threat_map` assigning each class a verdict: threat / threat_evidence / normal
+- `risk_aggregation: noisy_or` over `[gunshot, vehicle, chainsaw, human_voice]`,
+  so **`p_acoustic` is P(human-origin sound present), not P(gunshot)**
+- `rule_detectors` for silence and unknown anomaly, neither needing training
+- `augmentation` block covering band-limit (D-02) and real-audio mixing (O13)
+- `weather_adjusted_confidence` (O22) reading CHIRPS
+- `open_world` block for the autoencoder and CLAP (O16)
+
+**Effort:** roughly 5 to 6 weeks for the full Phase 2, against about 2 as
+previously scoped. Full dependency-ordered table in `docs/ROADMAP.md`,
+"Phase 2 scope expansion".
+
+**Framing constraint carried forward:** O16 is an established technique
+(BioLingual, and a Microsoft Research paper benchmarking CLAP on gunshots). It
+ships as implemented capability, never as a contribution.
+
+**Scope risk, recorded once and not repeated:** Phases 4 to 8 hold the actual
+thesis claims. Items 10 and 11 in the build table are the detachable ones if
+the calendar tightens; O19 still covers anomaly detection without them.
+
+**Status:** config declared; implementation is the Phase 2 work itself.
 
 ---
 
