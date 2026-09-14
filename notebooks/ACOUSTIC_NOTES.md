@@ -668,6 +668,79 @@ are event-clipped or continuous, and be windowed accordingly.
 
 **Status:** open, decide in notebook 02.
 
+### F-19 · Loudness IS the shortcut, and it was in notebook 01's output the whole time
+*2026-09-15* — found by re-reading the silence/clipping table properly
+
+The bandwidth probe (C-03) came back below chance, and I treated that as
+evidence the corpus was largely safe. It was evidence about **one feature**.
+Notebook 01's §2.4b table already showed peak amplitude varying roughly 15x
+across sources, in a column I had read past.
+
+**Probe 2, loudness only.** Four features per clip, all describing *how loud*
+and nothing about content: peak, RMS, dBFS, crest factor.
+
+```
+chance (majority class)       :  41.6%
+bandwidth-only probe          :  37.9%     <- no shortcut
+LOUDNESS-only probe           :  56.4%     <- +14.8%, SHORTCUT CONFIRMED
+predicting SOURCE from loudness: 29.1%     (chance 8.3% over 12 sources)
+```
+
+**Median peak amplitude by source** — this is the fingerprint:
+
+| Source | peak | dBFS |
+|---|---:|---:|
+| `katsis_gunshot` | **0.057** | -39.5 |
+| `katsis_background` | 0.063 | -40.0 |
+| `freesound_ambience` | 0.095 | -36.9 |
+| `xenocanto_kenya` | 0.158 | -35.6 |
+| `gbif_tsavo_sounds` | 0.190 | -37.7 |
+| `nieves_acaron` | 0.265 | -43.4 |
+| `xenocanto_mammals` | 0.350 | -29.5 |
+| `elephant_yamnet_repo` | 0.431 | -22.7 |
+| `elephantvoices` | 0.457 | -22.2 |
+| `swahili_callcenter` | 0.554 | -26.5 |
+| `kaggle_gunshot_general` | 0.781 | -17.2 |
+| `kaggle_firearms58` | **0.859** | -19.1 |
+
+**And it aligns with class:**
+
+| Class | median peak |
+|---|---:|
+| ambience | 0.073 |
+| animal | 0.300 |
+| human_voice | 0.554 |
+| **gunshot** | **0.640** |
+
+Gunshots are roughly **9x louder than ambience** in this corpus. Per-class
+recall from loudness alone: gunshot 0.536, animal 0.706.
+
+**Why this is worse than the bandwidth confound would have been.**
+
+Loudness in this corpus is a property of the *recording chain* — gain settings,
+microphone sensitivity, distance from the source at capture, and whatever
+normalisation each publisher applied. It is not a property of the event.
+
+In deployment, **loudness is governed by distance**. A gunshot 2 km from the
+sensor arrives quiet; wind close to the microphone arrives loud. A model that
+has learned "loud implies gunshot" will therefore fail precisely on the distant
+shots the system exists to catch, while firing on nearby wind. It is the
+textbook shortcut: strong in training, inverted in the field.
+
+**Note the irony in the numbers.** The two *quietest* sources are
+`katsis_gunshot` and `katsis_background` — real AudioMoth field recordings at
+around -40 dBFS. The two *loudest* are the Kaggle sets, which are curated
+close-range or normalised clips. So the corpus teaches "loud equals gunshot"
+while the only field-realistic gunshots in it are the quiet ones.
+
+**Lesson recorded.** A negative probe result rules out one feature, not the
+hypothesis. I generalised from bandwidth to "the corpus is largely safe", which
+was wrong. Probe each suspected feature separately, and probe the ones the data
+itself points at: the §2.4b table had been printing the answer since the first
+run.
+
+**Status:** confirmed, remedy in D-16.
+
 ---
 
 ## Decisions
@@ -680,8 +753,12 @@ model. This is what makes 15 heterogeneous corpora trainable as one set.
 
 ```
 decode → resample to 16 kHz → average to mono → window to 3.0 s
-       → 48,000 float32 samples
+       → NORMALISE LOUDNESS (D-16)  → 48,000 float32 samples
 ```
+
+**Amplitude was missing from this contract until 2026-09-15.** The omission is
+what allowed F-19: rate, channels and duration were standardised while loudness
+was not, leaving a 15x spread across sources for a model to exploit.
 
 Resampling must be **identical across sources**. Mixed resampling methods leave
 per-source artefacts, which is F-02 by another route.
@@ -1144,6 +1221,53 @@ domain tests instead of one**:
   than one.
 
 **Status:** agreed, declared in `config.yaml: acoustic.cross_domain`.
+
+### D-16 · Per-clip loudness normalisation, plus random gain augmentation
+*2026-09-15* — remedy for F-19
+
+**Two measures, both standard practice, applied together.**
+
+**1. Normalise every clip to a common loudness before the model sees it.**
+
+```python
+def normalise(y, target_rms=0.05):
+    rms = np.sqrt(np.mean(y ** 2))
+    return y * (target_rms / (rms + 1e-9)) if rms > 0 else y
+```
+
+This removes absolute loudness as a usable feature, exactly as resampling
+removes sample rate. It goes in `acoustic/ingest.py` alongside the D-01
+normalisation contract, which currently specifies rate, channels and duration
+but says nothing about amplitude. **That omission is what allowed F-19.**
+
+**2. Random gain augmentation on top.**
+
+```python
+def random_gain(y, db_range=(-20, +6)):
+    return y * (10 ** (np.random.uniform(*db_range) / 20))
+```
+
+Normalisation alone standardises the corpus but leaves the model with no
+experience of varying levels. Random gain teaches invariance to level and, like
+band-limiting (D-02), it models the real deployment condition: the same event
+arrives at very different amplitudes depending on range.
+
+**Verification:** re-run the loudness probe on normalised audio. It should fall
+to chance. Record both numbers, before and after — 56.4% is the "before".
+
+**Interaction with D-02 and O13.** Distance attenuates high frequencies *and*
+reduces amplitude. Band-limiting without gain reduction models half the effect.
+Applied together they approximate genuine distance attenuation, which is also
+what the S5 propagation engine simulates, keeping the classifier and the
+simulation physically consistent.
+
+**Caveat to carry into evaluation.** Loudness is not *purely* nuisance: a
+near-field gunshot genuinely is loud. Normalisation discards that signal along
+with the confound. This is accepted deliberately, because the signal is
+unreliable in deployment (it encodes distance, not class) while the confound is
+systematic. Note it in the thesis rather than leaving it implicit.
+
+**Status:** agreed, to be implemented in notebook 02 and `acoustic/ingest.py`.
 
 ---
 
