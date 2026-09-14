@@ -1143,6 +1143,54 @@ answer to "human interruption or ordinary animal activity".
 
 ---
 
+## References for the thesis
+
+Found while researching the bandwidth confound (F-15) and the source shortcut
+(F-02). These belong in Chapter 2 (literature) and Chapter 3 (methodology,
+justifying the augmentation and evaluation protocol).
+
+> **Verification status:** URLs and titles confirmed by retrieval on
+> 2026-09-14. **Author lists and exact publication venues are NOT yet
+> verified** and must be checked before they enter `references.bib`. This
+> project has been burned once already by a fabricated citation
+> (Campos et al. / PAWS) and once by a misattributed one (Gathura / Kyale).
+> Do not copy these into the bibliography until each has been opened.
+
+### Directly on shortcut learning in audio
+
+| Ref | Title | Why it matters here |
+|---|---|---|
+| **arXiv:2605.13672** | *SpurAudio: A Benchmark for Studying Shortcut Learning in Few-Shot Audio Classification* | **The closest prior work to F-02/F-15.** Mixes foreground events with unrelated background textures to induce spurious correlations, then varies them at test time to separate genuine foreground learning from shortcut reliance. Reports that state-of-the-art audio classifiers degrade severely when the correlation is broken, **and that the vulnerability persists in large pretrained audio foundation models** — i.e. YAMNet and BirdNET do not protect us. Cite when justifying D-02, D-13 and the bandwidth probe. |
+| **arXiv:2601.17782** | *Shortcut Learning in Binary Classifier Black Boxes: Applications to Voice Anti-Spoofing and Biometrics* | Same failure mode in a neighbouring audio domain. Useful for arguing the problem is general to audio, not peculiar to this corpus. |
+| **arXiv:2603.16201** | *Robust Generative Audio Quality Assessment: Disentangling Quality from Spurious Correlations* | Source for **remedy 4**: applies domain-adversarial training to force the encoder to be invariant to domain factors, reporting improved robustness and generalisation. |
+
+### General shortcut / spurious-correlation literature
+
+| Ref | Title | Use |
+|---|---|---|
+| **arXiv:2402.12715** | *Spurious Correlations in Machine Learning: A Survey* | The survey to cite for the general framing in Chapter 2. |
+| **arXiv:2412.05152** | *Navigating Shortcuts, Spurious Correlations, and Confounders: From Origins via Detection to Mitigation* | Organises the field into origins / detection / mitigation, which maps cleanly onto our five remedies. Good structural citation for the methodology chapter. |
+| **arXiv:2308.12553** | *Don't blame Dataset Shift! Shortcut Learning due to Gradients and Cross Entropy* | Argues shortcut learning arises from the optimisation itself, not only from biased data. Relevant because it means **curating the corpus alone will not save us** — the augmentation and adversarial remedies are doing necessary work. |
+
+### Preprocessing practice (bioacoustics)
+
+Standard practice confirmed across bioacoustic model documentation: audio is
+converted to mono, resampled to a single model-specific rate, and cropped or
+padded to a fixed duration; models differ in their required rate (16 kHz for
+ProtoCLR, 22.05 kHz for EAT, 32 kHz for ConvNeXt and BirdMAE), which supports
+D-01's insistence that resampling be uniform across sources. Waveform-level
+augmentation with multi-label mixing, additive background noise and gain
+perturbation is also standard, which supports D-02 and O13.
+
+Also relevant, and already in the project bibliography:
+
+- **Hill et al. (2018)**, AudioMoth — supports the claim in F-15 that 8 kHz is
+  a deliberate field configuration for battery and storage, not a defect.
+
+---
+
+---
+
 ## Open questions
 
 - [x] ~~Do `vehicle` and `chainsaw` feed fusion as threats?~~ **Settled by F-10:**
