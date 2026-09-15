@@ -11,6 +11,98 @@
 
 ---
 
+## 2026-09-15 (later) — Unblocking three sources, and what it did to the numbers
+
+### Making unreadable data readable, and why that belongs in Phase 2
+
+**Question/Issue:** Notebook 01 was honestly reporting a corpus *smaller than
+the one on disk*. Three sources were present but unreadable, and the
+consequences were not cosmetic:
+
+| Blocker | Consequence |
+|---|---|
+| ESC-50 audio sealed inside two `.parquet` tables | `vehicle` and `chainsaw` had **zero** data — two of seven declared classes were undetectable, not merely weak |
+| Kenyan Swahili archive never extracted | `human_voice` rested on **6 clips**; every statistic about it was noise |
+| `ffmpeg` absent | 68 Amboseli elephant recordings unreadable (F-17) |
+
+Illegal logging and poacher vehicles are core threats in the Tsavo brief. A
+system that structurally cannot hear a chainsaw is a hole in the contribution,
+not a limitation for the discussion section.
+
+**Reasoning — why this went in notebook 01 rather than 02.** CRISP-DM Phase 2
+is Data Understanding: look and measure, do not transform. None of these three
+steps transforms audio — no resampling, no normalisation, no augmentation. They
+make data *openable* so the survey can see it, which is acquisition, and
+acquisition precedes understanding. Deferring them to Phase 3 would have meant
+building a preparation pipeline against a corpus known to be incomplete, then
+rewriting it.
+
+**Decision:** a new idempotent §2.0 in notebook 01, placed before the survey:
+
+1. **§2.0a provisions `ffmpeg` from inside the notebook** via `imageio-ffmpeg`,
+   copying the binary to a stable `tools/ffmpeg/ffmpeg.exe` because `audioread`
+   searches `PATH` for that literal name. A manual system install was attempted
+   and silently did not land — `winget list` reported no package. Provisioning
+   in the notebook makes the dependency explicit and reproducible, the same
+   argument as pinning a library version. It verifies by **decoding a real
+   `.m4a`**, not by checking the binary exists.
+2. **§2.0b decodes ESC-50 from Parquet**, mapping `chainsaw`+`hand_saw` ->
+   `chainsaw` and `engine`+`car_horn` -> `vehicle`. `airplane`, `helicopter`,
+   `train` and `siren` are **deliberately excluded**: aircraft have a very
+   different spectral signature from a ground engine, and folding them in would
+   train `vehicle` to fire on overflights, including anti-poaching aircraft.
+3. **§2.0c registers the Kenyan Swahili corpus**, excluding macOS resource
+   forks at extraction rather than cleaning up afterwards (the F-12 lesson).
+
+**Outcome — three things worked, two numbers moved, one moved the wrong way:**
+
+| | Before | After |
+|---|---:|---:|
+| Real audio files | 59,502 | 64,359 |
+| Classes with data | 5 of 7 | **7 of 7** |
+| `human_voice` | 6 clips | 4,703 clips, 48 kHz |
+| Chance (majority class) | 41.6% | 33.8% |
+| Loudness probe | 59.7% (+18.1%) | **43.4% (+9.7%)** |
+| Rig baseline | 85.9% | **86.9%** |
+
+**The loudness shortcut is revised down to "partial" — a correction, not a
+remedy.** No audio was modified between the runs. The earlier figure was
+measured on four classes with one of them at six clips; adding two real classes
+moves `chance` itself and dilutes a confound concentrated in a lopsided corpus.
+The mechanism survived intact: loudness still predicts *source identity* at
+29.6% against 6.7% chance, roughly 4.4x.
+
+**The rig baseline got worse, and that is reported rather than buried.** ESC-50
+lowers it (two classes from one corpus, like the Katsis pairing); the 4,697
+single-class Swahili files raise it, and are ~29x larger, so they dominate. A
+fix that improves one measure and degrades another is the normal case.
+
+**Limitation accepted deliberately:** `vehicle` and `chainsaw` have 80 clips
+(~6.7 min) each and are **single-source**, so leave-one-source-out (D-13)
+cannot be run for them. This is enough to stop claiming the classes are
+undetectable and **not** enough to claim they are well supported. Report them
+separately, never pooled into a headline accuracy.
+
+**Three process failures worth not repeating (F-20, F-22):**
+
+- Installing `pyarrow` upgraded pandas to 3.0.5, whose `.values` returns numpy
+  `str` dtype; scikit-learn 1.9.1 cannot index it, and both probes died.
+  Environments must be pinned before results are quoted.
+- The findings JSON hardcoded `"SHORTCUT CONFIRMED"` and carried that claim
+  into a run measuring only a partial effect. Verdict strings are now
+  **computed** from the measured lift.
+- Checking `exit code 0` and `errors: 0` passed while the notebook had not been
+  written back at all. **Verify the artefact, not the process signal** — the
+  reliable check was deleting the output file and seeing whether it returned.
+
+**Status:** complete and verified. Notebook 01 runs end to end with zero errors
+and no unexecuted cells; all seven declared classes have data; `blockers` is
+now empty. Full detail in
+[`notebooks/ACOUSTIC_NOTES.md`](../notebooks/ACOUSTIC_NOTES.md) as **F-20**
+through **F-23**, with F-19 revised.
+
+---
+
 ## 2026-09-15 — The acoustic corpus has a loudness shortcut, and how it was nearly missed
 
 ### Probing for spurious correlations: bandwidth ruled out, loudness confirmed
@@ -49,6 +141,12 @@ bandwidth-only probe            : 37.9%   <- no shortcut
 LOUDNESS-only probe             : 59.7%   <- +18.1%, CONFIRMED
 loudness -> SOURCE identity     : 29.5%   (chance 8.3% over 12 sources)
 ```
+
+> **These figures are superseded — see the entry above dated 2026-09-15 (later).**
+> They were measured before three sources were unblocked, on a corpus missing
+> `vehicle` and `chainsaw` and with `human_voice` at six clips. On the full
+> corpus the loudness probe reads **43.4% against 33.8% chance (+9.7%,
+> partial)**. The reasoning below stands; only the magnitude changed.
 
 Loudness tracks class directly: ambience 0.063 median peak, gunshot 0.642 —
 gunshots are ~10× louder *in this corpus*. That is a fact about gain settings,

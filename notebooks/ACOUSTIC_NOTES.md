@@ -668,8 +668,23 @@ are event-clipped or continuous, and be windowed accordingly.
 
 **Status:** open, decide in notebook 02.
 
-### F-19 · Loudness IS the shortcut, and it was in notebook 01's output the whole time
-*2026-09-15* — found by re-reading the silence/clipping table properly
+### F-19 · Loudness is a shortcut — revised down to PARTIAL on the full corpus
+*2026-09-15* — found by re-reading the silence/clipping table properly;
+**figures revised the same day after §2.0 unblocked three sources**
+
+> **Supersedes two earlier numbers. Cite only the last row.**
+>
+> | Run | Corpus | Classes | Chance | Loudness | Lift | Verdict |
+> |---|---|---:|---:|---:|---:|---|
+> | scratchpad script | pre-unblock | 4 | 41.6% | 56.4% | +14.8% | confirmed |
+> | notebook §2.4f | pre-unblock | 4 | 41.6% | 59.7% | +18.1% | confirmed |
+> | **notebook §2.4f** | **post-unblock** | **6** | **33.8%** | **43.4%** | **+9.7%** | **partial** |
+>
+> The first two were measured on a corpus missing `vehicle` and `chainsaw`
+> entirely, with `human_voice` resting on **six clips**. Adding two real
+> classes moves `chance` itself (41.6% → 33.8%) and dilutes a confound that
+> was concentrated in a small, lopsided corpus. **This is a correction, not
+> a remedy taking effect** — nothing was done to the audio between the runs.
 
 The bandwidth probe (C-03) came back below chance, and I treated that as
 evidence the corpus was largely safe. It was evidence about **one feature**.
@@ -680,11 +695,20 @@ across sources, in a column I had read past.
 and nothing about content: peak, RMS, dBFS, crest factor.
 
 ```
-chance (majority class)       :  41.6%
-bandwidth-only probe          :  37.9%     <- no shortcut
-LOUDNESS-only probe           :  59.7%     <- +18.1%, SHORTCUT CONFIRMED
-predicting SOURCE from loudness: 29.5%     (chance 8.3% over 12 sources)
+chance (majority class)        :  33.8%
+bandwidth-only probe           :  35.2%    <- no shortcut (+1.5%)
+LOUDNESS-only probe            :  43.4%    <- +9.7%, PARTIAL shortcut
+predicting SOURCE from loudness:  29.6%    (chance 6.7%)
 ```
+
+**The second line is the more damning one and it survived the corpus change.**
+Loudness identifies *which source a clip came from* at roughly **4.4x chance**.
+That is the mechanism stated plainly: loudness is a recording-chain
+fingerprint, and provenance correlates with label.
+
+Per-class recall from loudness alone: `animal` 0.793, `gunshot` 0.486,
+`ambience` 0.171, and **0.000 for `chainsaw`, `vehicle` and `human_voice`** —
+the confound sits in the classes that dominate the corpus, not in the new ones.
 
 > **Which numbers to quote.** The figures above are notebook 01 §2.4f, 729 clips
 > over 12 sources. An earlier scratchpad run of the same probe gave 56.4% /
@@ -761,6 +785,125 @@ reproducible rather than a one-off script. §4.3 of the notebook carries the
 caveat that made this finding late; §4.3b carries the numbers.
 
 ---
+
+### F-20 · An unrelated `pip install` silently broke the probes
+
+*2026-09-15*
+
+Installing `pyarrow` (needed to read the ESC-50 tables, §2.0b) pulled a
+**pandas upgrade to 3.0.5**. In pandas 3, `df.column.values` returns numpy's
+new `str` dtype rather than `object`. scikit-learn 1.9.1 cannot index that:
+
+```
+TypeError: only integer scalar arrays can be converted to a scalar index
+```
+
+Both probes died. `nbconvert` exited non-zero, but **five cells silently
+retained no outputs** and an earlier check that looked only at "errors: 0"
+passed, because the notebook had never been written back.
+
+Confirmed by isolating the variable rather than guessing:
+
+| label array | result |
+|---|---|
+| `df.cls.values` (pandas 3 `str`) | **TypeError** |
+| `df.cls.astype(object).values` | works |
+| `np.asarray(df.cls.tolist(), dtype=object)` | works |
+
+**Fix:** every label array passed to sklearn is now `.astype(object).values`.
+
+**Two lessons.**
+1. A dependency installed for one purpose can change the behaviour of
+   unrelated code. Environments need pinning before the results matter.
+2. **Verify the artefact, not the exit code.** The reliable check was deleting
+   `acoustic_eda_findings.json` and seeing whether it came back.
+
+**Status:** fixed. Pin `pandas`, `numpy` and `scikit-learn` in
+`requirements.txt` before any result is quoted in the thesis.
+
+---
+
+### F-21 · Fixing a data gap made the rig baseline slightly worse
+
+*2026-09-15*
+
+Unblocking three sources moved the honest baseline the *wrong* way:
+
+```
+RIG-level baseline  85.9%  ->  86.9%
+```
+
+Both effects are real and pull in opposite directions:
+
+| Change | Effect on the baseline |
+|---|---|
+| ESC-50 adds `chainsaw` **and** `vehicle` from one corpus | **lowers** it — a multi-class rig reveals nothing when recognised, exactly like the Katsis pairing |
+| Kenyan Swahili adds 4,697 files under **one** class | **raises** it — a large single-class rig is a free win for a shortcut |
+
+The Swahili set is ~29x larger, so it dominates. **Report both the improvement
+and this regression**; a fix that improves one measure and degrades another is
+the normal case, and hiding the second half is what makes a methods chapter
+untrustworthy.
+
+**Remedy already planned:** D-08 mines ambience from single-class rigs, which
+converts them to multi-class. Applying the same idea to the Swahili corpus
+(speech clips contain real silence between utterances) would pull this number
+back down.
+
+**Status:** open, addressed by D-08 in notebook 02.
+
+---
+
+### F-22 · A probe result is a statement about a corpus, not about audio
+
+*2026-09-15* — generalises F-19's revision
+
+The loudness probe returned 56.4%, then 59.7%, then 43.4%, **without a single
+sample of audio being modified**. Only the corpus composition changed.
+
+Because `chance` is the majority-class rate, it moves whenever classes are
+added, removed or rebalanced — 41.6% at four classes, 33.8% at six. A probe
+accuracy quoted on its own is therefore uninterpretable and not comparable to
+its own earlier value.
+
+**Reporting rule adopted:** every probe number is quoted with **number of
+classes, clips per class, and the chance rate that run produced**. The
+notebook's findings JSON now stores `chance`, `n_clips` and a **computed**
+verdict string; the verdict had previously been hardcoded as
+`"SHORTCUT CONFIRMED"` and survived, wrongly, into a run that measured only a
+partial effect.
+
+**Status:** adopted. Applies to every before/after comparison in notebook 02.
+
+---
+
+### F-23 · Mozilla Data Collective dataset IDs expire when a version is superseded
+
+*2026-09-15*
+
+The Common Voice Swahili ID recorded on 2026-09-14
+(`cmqim4c1000tmnr07zq3vwhor`) now returns **404**. The domain and URL pattern
+are still correct — verified by fetching the Kenyan dataset
+(`cmocxuhkn00y4md07d8bllj2x`), which resolves fine and reports "Read Speech in
+Kenyan Swahili (6h)", 1.59 GB, CC-BY-NC-4.0.
+
+`datacollective.mozillafoundation.org` 301-redirects to
+`mozilladatacollective.com`; both are live. **Each Common Voice release gets
+its own dataset ID, so the ID dies when that version is superseded.**
+
+**Practice:** resolve the ID at download time via the API rather than storing
+it, since the key already authorises this:
+
+```
+GET https://mozilladatacollective.com/api/datasets?search=swahili
+Authorization: Bearer <MDC key>
+```
+
+**Status:** open. Kenyan Swahili acquired; Common Voice still to fetch under a
+current ID.
+
+---
+
 
 ## Decisions
 
@@ -1272,9 +1415,11 @@ band-limiting (D-02), it models the real deployment condition: the same event
 arrives at very different amplitudes depending on range.
 
 **Verification:** re-run the loudness probe on normalised audio. It should fall
-to chance. Record both numbers, before and after — **59.7%** is the "before"
-(notebook 01 §2.4f; an earlier scratchpad run gave 56.4% on a different file
-sample, so quote the notebook figure).
+to chance. Record both numbers, before and after — **43.4% against 33.8%
+chance** is the "before" (notebook 01 §2.4f, post-unblock, 6 classes, 960
+clips). Two earlier figures (56.4%, 59.7%) are superseded: they were measured
+on a 4-class corpus missing `vehicle` and `chainsaw`. See the table at F-19,
+and quote corpus composition alongside the number (F-22).
 
 **Interaction with D-02 and O13.** Distance attenuates high frequencies *and*
 reduces amplitude. Band-limiting without gain reduction models half the effect.
