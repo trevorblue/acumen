@@ -98,7 +98,14 @@ unzip nieves_acaron/edge-collected-gunshot-audio.zip  -d nieves_acaron/
 unzip vietnam_gunshot/clips.zip                       -d vietnam_gunshot/
 ```
 
-**Status:** open.
+**Status:** **RESOLVED.** All three archives were extracted; no `.zip` files
+remain under `data/acoustic/`, and notebook 01's `blockers.archived` list is
+empty. `katsis_background` in particular is now live, which is what gives the
+corpus its one large **same-rig negative** set and the entire gap between the
+100% folder baseline and the 86.9% rig baseline (F-02, F-16).
+
+The extraction also surfaced F-12 (2,397 fake macOS `.wav` files) and F-14
+(256 paths over the Windows limit), both since handled.
 
 ---
 
@@ -148,7 +155,18 @@ what Swahili speech sounds like. It can score 100% on `human_voice` by learning
 *"no energy above 4 kHz"*. Perfect on the test set, useless on an AudioMoth,
 which records full-band.
 
-**Status:** remedy decided, see D-02.
+**Status:** **largely RESOLVED 2026-09-15.** Notebook 01 §2.0c registered
+4,697 Kenyan Swahili clips at **48 kHz** against this source's 8 kHz, so
+`human_voice` now has genuine high-frequency consonant energy and the bandwidth
+basis for the confound is removed from the data itself (D-14), not merely
+masked by augmentation (D-02).
+
+**Two caveats that keep this from being fully closed.** The new corpus is a
+**single anonymous male speaker** — it fixes bandwidth and sample size but
+risks teaching *one voice* rather than Swahili speech, the same confound shape
+as F-19. Common Voice (many speakers) is still to fetch, under a current
+dataset ID (F-23). And `swahili_callcenter`'s 6 clips are retained only as a
+second rig for `human_voice`, never as a data source.
 
 ---
 
@@ -169,7 +187,16 @@ multi-class and cannot take a single folder-level label).
 **Decide deliberately: feed both classes, or remove them from `config.yaml`.**
 Do not leave a class declared and unfed.
 
-**Status:** open.
+**Status:** **RESOLVED 2026-09-15** by notebook 01 §2.0b. ESC-50 was decoded
+out of its Parquet tables, giving `chainsaw` 80 clips (`chainsaw` + `hand_saw`)
+and `vehicle` 80 clips (`engine` + `car_horn`), 6.7 minutes each. Mapping and
+exclusions are recorded in **D-17**.
+
+**The resolution is partial in a way that must be stated.** 80 clips is enough
+to stop claiming the classes are undetectable and **not** enough to claim they
+are well supported. Both are **single-source**, so leave-one-source-out (D-13)
+cannot be run for them, and both must be reported separately rather than pooled
+into a headline accuracy.
 
 ---
 
@@ -219,7 +246,17 @@ and calls it normal.
 This is the same domain-transfer problem as R1 (Belize gunshots to Kenya), but
 applied to the background rather than the event, and it had not been noticed.
 
-**Status:** open, remedy in D-08.
+**Status:** **step 1 RESOLVED.** The 2,033 GBIF Tsavo recordings now sit in
+`data/acoustic/gbif_tsavo_sounds/` and are counted by every survey, baseline
+and probe in notebook 01.
+
+**Steps 2–4 of D-08 remain open**, and they are the part that matters for
+F-07: mining the quiet stretches *between* vocalisations as genuine Tsavo
+ambience. Until that is done, `gbif_tsavo_sounds` is a **single-class rig**
+(`animal_normal`) and therefore contributes to the shortcut rather than
+defending against it — the same structural issue as the Kenyan Swahili corpus
+in F-21. Mining it would convert it to a two-class rig, exactly the way Katsis
+already works.
 
 ---
 
@@ -629,7 +666,14 @@ and social* calls, which is exactly the `animal_distress` versus
 `animal_normal` split D-09 needs and which no other source provides labels for.
 **Parse the JSON titles rather than assigning one folder-level label.**
 
-**Status:** open. Install ffmpeg; parse the JSON sidecars in notebook 02.
+**Status:** **decode RESOLVED 2026-09-15** by notebook 01 §2.0a. `ffmpeg` is
+now provisioned by the notebook itself (**D-18**) and all **68 `.m4a` files
+decode**, verified by decoding real files rather than by checking the binary
+exists. The Amboseli call-type labels are therefore reachable.
+
+**Still open:** parsing the 251 JSON sidecars to split `animal_distress` from
+`animal_normal` (D-09). That is a labelling task for notebook 02 — the data is
+merely no longer blocked.
 
 ---
 
@@ -899,11 +943,107 @@ GET https://mozilladatacollective.com/api/datasets?search=swahili
 Authorization: Bearer <MDC key>
 ```
 
-**Status:** open. Kenyan Swahili acquired; Common Voice still to fetch under a
-current ID.
+**Status:** superseded the same day — see **F-24**. The ID did not rotate.
+The dataset is gone from the platform entirely.
 
 ---
 
+
+
+### F-24 · Common Voice Swahili has been delisted from Mozilla Data Collective
+
+*2026-09-15* — supersedes F-23's assumption that the ID had merely rotated
+
+Queried the API by locale rather than guessing at URLs:
+
+```
+GET /api/datasets?locale=sw    -> 2 results
+GET /api/datasets?locale=swa   -> 1 result  (TWB parallel sentences, TEXT not audio)
+```
+
+| id | name | size | licence |
+|---|---|---:|---|
+| `cmt7e4pfp004nnz08j3shtpcx` | Free Form Sheng (mobile money) 🚧 | 87 MB | Safi (paid) |
+| `cmocxuhkn00y4md07d8bllj2x` | Read Speech in Kenyan Swahili (6h) | 1.7 GB | CC-BY-NC-4.0 |
+
+**`Common Voice Scripted Speech 26.0 — Swahili` (22.4 GB) is not in the
+listing.** It was present on 2026-09-14 and is absent on 2026-09-15. This is a
+delisting, not a version bump: no Swahili Common Voice release appears under
+either locale code. The 22.4 GB download that failed part-way was most likely
+being withdrawn mid-transfer.
+
+**Consequence for D-14.** D-14 named Common Voice as "the primary fix with no
+substitute" for `human_voice`, on the grounds that it supplies **full-band
+speech from many speakers**. The reasoning stands; the named source no longer
+exists. A substitute must meet the same two criteria, and **speaker diversity
+matters more than the language**, because the class detects *that a human is
+speaking*, not what was said. See **D-19**.
+
+**Practice confirmed:** query `GET /api/datasets?locale=<code>` at acquisition
+time. Storing a dataset ID is unsafe; storing the query is not. The parameter
+is `locale`, not `search` — `?search=` is silently ignored and returns the
+default listing, which is how a wrong URL looked plausible twice.
+
+**Status:** confirmed by API. Remedy in D-19.
+
+---
+
+### D-19 · Replace Common Voice with the DDD Kenyan ASR corpora
+
+*2026-09-15* — remedies F-24, revises D-14
+
+Five new datasets surfaced by the platform's own recommendations, all verified
+live via the API:
+
+| Dataset | Size | Licence | id |
+|---|---:|---|---|
+| **`ddd-kenya-luhya-70hrs-asr`** | 14.9 GB | **CC-BY-4.0** | `cmkh2stj6004mmj0751rn8vq6` |
+| `ddd-kenya-somali-68hrs-asr-part1` | 8.2 GB | CC-BY-4.0 | `cmmng8btl000yl807k8qtx891` |
+| `ddd-kenya-somali-68hrs-asr-part2` | 8.7 GB | CC-BY-4.0 | `cmmnixx2d0043ml07zbq1i7oi` |
+| `ddd-kenya-somali-68hrs-asr-part3` | 1.4 GB | CC-BY-4.0 | `cmmniydvi0047ml07nt6z5xud` |
+| Free Form Sheng (mobile money) 🚧 | 87 MB | Safi, **paid** | rejected, as on 2026-09-14 |
+
+**Why a Luhya or Somali corpus is a valid substitute for a Swahili one.** The
+`human_voice` class answers *is a person speaking near this sensor*, not *what
+did they say*. No transcription, no language identification. What the class
+needs from its data is therefore:
+
+1. **many speakers** — the decisive property, and precisely what the current
+   Kenyan Swahili set lacks (one anonymous male, F-21);
+2. **full-band audio**, so the model is not restricted to below 4 kHz (F-03);
+3. **Kenyan speakers and recording conditions**, for accent and channel
+   realism.
+
+All three DDD corpora are crowdsourced from many contributors in Kenya, which
+satisfies every criterion. Language identity is close to irrelevant for this
+task, and the Tsavo region is in any case multilingual.
+
+**Licensing is a real improvement, not a footnote.** These are **CC-BY-4.0**
+against the Kenyan Swahili set's CC-BY-**NC**-4.0. The non-commercial clause
+constrains any downstream use of a model trained on it; CC-BY does not.
+
+**Decision: take `ddd-kenya-luhya-70hrs-asr` first, and only that.** It is the
+single best addition — many speakers, permissive licence, Kenyan. Somali part 1
+is a reasonable second if a further accent group is wanted. **Do not download
+all 33 GB.** The class needs a few thousand clips, not 138 hours; fetch one
+corpus and subsample.
+
+**Two caveats to carry into the write-up.**
+
+- These are **read/crowdsourced ASR corpora**: close-mic, clean, one speaker
+  per clip. A human voice at 50 m in bush, partly masked by wind and
+  vegetation, is a different signal. The domain gap narrows but does not close,
+  and O13's mixing (composing real speech into real Kenyan background) is what
+  actually addresses it.
+- Each corpus is a **single-class rig** and therefore worsens the rig baseline
+  exactly as the Swahili set did (F-21), unless the silence between utterances
+  is mined as ambience — the D-08 treatment. ASR corpora contain a great deal
+  of such silence, so this is cheap.
+
+**Status:** agreed, download pending. Supersedes D-14's naming of Common Voice
+while preserving its reasoning.
+
+---
 
 ## Decisions
 
@@ -1437,6 +1577,74 @@ systematic. Note it in the thesis rather than leaving it implicit.
 
 ---
 
+### D-17 · ESC-50 category mapping, and what is deliberately excluded
+
+*2026-09-15* — implements the remedy for F-04
+
+ESC-50 is 2,000 clips across 50 everyday-sound categories, 40 clips each, 5
+seconds each, distributed as two Parquet tables with the WAV bytes held in an
+`audio` column. Notebook 01 §2.0b decodes only the categories that map to a
+declared class:
+
+| ACUMEN class | ESC-50 categories | Rationale |
+|---|---|---|
+| `chainsaw` | `chainsaw`, `hand_saw` | both are logging; the hand saw is the quiet manual case a chainsaw-only detector would miss |
+| `vehicle` | `engine`, `car_horn` | ground vehicles, which is what "unauthorised vehicle in a no-drive zone" means operationally |
+
+**Deliberately excluded, with reasons, because silent omissions become
+questions in a viva:**
+
+- **`airplane`, `helicopter`** — aircraft have a very different spectral
+  signature from a ground engine. Folding them into `vehicle` would teach the
+  class to fire on overflights, **including anti-poaching aircraft**, which
+  inverts the alert's meaning.
+- **`train`** — tempting, because the Mombasa–Nairobi railway crosses Tsavo.
+  But it is a distinct, predictable, recurring sound that deserves its own
+  treatment rather than being smuggled into a threat class.
+- **`siren`** — emergency services, not a poaching indicator.
+
+**A structural benefit worth claiming.** ESC-50 supplies **two classes from one
+corpus**, so it behaves like the Katsis AudioMoth pairing (F-02): recognising
+"this is ESC-50" tells a model nothing about the label, which *lowers* the
+rig-level baseline rather than raising it.
+
+**Status:** implemented and verified in notebook 01 §2.0b. 160 clips on disk.
+
+---
+
+### D-18 · Provision `ffmpeg` from the notebook, not from the machine
+
+*2026-09-15* — implements the remedy for F-17
+
+`libsndfile` has no AAC support and librosa's `audioread` fallback shells out
+to **ffmpeg**, a separate program rather than a Python package. A manual system
+install was attempted and **silently did not land** — `winget list` reported no
+package present, and a recursive search of the user profile, Program Files,
+chocolatey and scoop found no binary.
+
+**Decision: the notebook provisions its own ffmpeg.** `imageio-ffmpeg` ships a
+static build as a wheel; §2.0a copies it to a stable `tools/ffmpeg/ffmpeg.exe`
+and prepends that directory to `PATH`. The stable filename matters because
+`audioread` searches `PATH` for the literal name `ffmpeg`, and the wheel names
+its binary after platform and version.
+
+**Why this is the better engineering answer, not just the expedient one.** A
+manual system install is invisible to anyone re-running the work and cannot be
+version-checked from the repository. Provisioning inside the notebook makes the
+dependency explicit, reproducible on a clean machine, and subject to the same
+review as a pinned library. An ffmpeg already on `PATH` still wins, so a real
+system install is respected where one exists.
+
+**The verification is the point.** The cell decodes actual `.m4a` files and
+reports how many succeeded. "The binary exists" is not the claim that matters;
+"the format decodes" is. `tools/` is git-ignored — the binary is provisioned,
+never committed.
+
+**Status:** implemented and verified. 68/68 `.m4a` files readable.
+
+---
+
+
 ## Corrections
 
 ### C-01 · "human_voice has 6 files, not trainable"
@@ -1842,7 +2050,7 @@ yet.
 
 | What | Where | Why |
 |---|---|---|
-| **Common Voice Swahili** | [commonvoice.mozilla.org/en/datasets](https://commonvoice.mozilla.org/en/datasets) — pick Swahili, newest version, enter email, accept terms | Full-band speech to replace the 8 kHz call-centre audio as the primary `human_voice` source (F-03) |
+| **`ddd-kenya-luhya-70hrs-asr`** | Mozilla Data Collective, id `cmkh2stj6004mmj0751rn8vq6` — resolve with `GET /api/datasets?locale=luy` | Many-speaker full-band Kenyan speech for `human_voice`. **Replaces Common Voice, which is delisted (F-24).** CC-BY-4.0. Subsample; do not take all 14.9 GB |
 | **ESC-50** | [github.com/karolpiczak/ESC-50](https://github.com/karolpiczak/ESC-50) | The only source for `vehicle` and `chainsaw` (F-04); ships per-clip labels |
 
 Save both under `data/acoustic/<source_name>/`, matching the existing layout.
