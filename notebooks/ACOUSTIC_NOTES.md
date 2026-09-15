@@ -346,7 +346,13 @@ already settled by the blueprint:
   threshold logic."* That is a rolling per-sensor energy baseline, which is
   Phase 2 cheap, not Phase 9 machinery.
 
-**Status:** open, reconciliation proposed in D-09.
+**Status:** **RESOLVED.** D-09's reconciliation is implemented, not merely
+proposed — `config.yaml` carries the full 7-class taxonomy (`animal_distress`
+split from `animal_normal`) plus `threat_map` and `rule_detectors`, verified
+present on disk. This status line was stale; the fix landed the same day the
+reconciliation was written up, and nobody had come back to close the finding
+it resolved. Same pattern as F-01/F-03/F-04/F-08/F-17 — closing a finding is
+not automatic when its remedy lands, it has to be done.
 
 ---
 
@@ -1064,6 +1070,96 @@ corpus and subsample.
 while preserving its reasoning.
 
 ---
+### F-25 · Duration is the largest shortcut found — bigger than loudness
+
+*2026-09-15* — the combined probe (§2.4g) closing F-22's list of untested
+features found something, rather than clearing the list quietly
+
+Four features tested together: clip duration, silence ratio, DC offset,
+spectral flatness (a codec-artefact proxy). None describe content.
+
+```
+chance                       :  33.8%
+bandwidth-only probe (2.4e)  :  35.2%   (+1.5%)
+loudness-only probe (2.4f)   :  43.4%   (+9.7%)
+COMBINED PROBE (4 features)  :  57.2%   (+23.4%)   <- larger than loudness
+```
+
+**Per-feature breakdown — duration alone carries nearly all of it:**
+
+| Feature | Accuracy | Lift over chance |
+|---|---:|---:|
+| **`duration_s`** | **56.4%** | **+22.6%** |
+| `dc_offset` | 40.1% | +6.4% |
+| `silence_ratio` | 36.6% | +2.8% |
+| `spectral_flatness` (codec proxy) | 34.7% | +0.9% |
+
+**Median duration by class, over the probe sample (960 clips, 6 classes):**
+
+| Class | median duration |
+|---|---:|
+| gunshot | 2.00 s |
+| ambience | 4.00 s |
+| human_voice | 4.14 s |
+| chainsaw | 5.00 s |
+| animal | 5.00 s |
+| vehicle | 5.00 s |
+
+**The mechanism is the same shape as F-18, generalised.** `katsis_gunshot` is a
+fixed 4.000 s; `kaggle_firearms58` is a fixed 0.500 s; other gunshot sources
+are continuous recordings. `gunshot`'s classes mix short event clips with long
+continuous ones, while most other classes in this probe are close to the 5.0 s
+duration cap used when loading (`librosa.load(..., duration=5.0)`), so they
+cluster near the cap. The model can therefore separate `gunshot` from the rest
+largely by **how long the clip is**, independent of what it contains.
+
+**Why this is worse than the loudness confound, not just bigger.** A model
+that has learned "short clip = gunshot" needs only the *file length* to
+score decently. In deployment there is no such thing as clip length — a
+continuous AudioMoth stream gets windowed uniformly by the ingest pipeline
+(D-01), so every window the deployed model ever sees is exactly the same
+duration. A shortcut that only exists because of *how the training data was
+packaged*, and vanishes entirely once real windowing is applied, is the
+purest case yet of the general problem this whole probe series has been
+chasing.
+
+**The remedy is mostly already planned, not new work.** D-01's normalisation
+contract already specifies windowing every clip to a fixed 3.0 s before the
+model sees it. Once implemented, `duration_s` becomes **constant** across the
+entire corpus by construction — it cannot carry any information about class,
+because it no longer varies. This probe's 56.4% is therefore expected to
+collapse to exactly the majority-class rate once D-01 is applied, the same
+"before/after" logic as D-16.
+
+**What windowing does NOT fix on its own, and why `silence_ratio`'s smaller
+lift (+2.8%) matters.** Windowing `kaggle_firearms58`'s 0.5 s clips to 3.0 s
+with **silence padding** makes `duration_s` constant, but the *padding
+itself* remains detectable as unusually high `silence_ratio` — 83% of the
+window is digital silence (F-18). This is exactly why F-18 recommended
+padding with real ambience (O13-style mixing) rather than silence: it closes
+the duration shortcut and the silence-padding shortcut with the same fix,
+rather than trading one confound for a smaller one.
+
+**DC offset (+6.4%) is unexplained and should be watched, not yet acted on.**
+It is small relative to duration, but larger than the codec proxy, and is a
+plausible route to `source`-identifiability (different recording equipment
+can leave different DC bias) independent of anything already covered by
+D-01/D-16. Flagged for the same "watch it" position bandwidth is now in.
+
+**Lesson reinforced (F-22, again).** The combined probe was framed as
+"closing the list" — the honest framing is that it *tested* the list. Three
+of four features came back weak to negligible. The fourth was the largest
+confound in the entire investigation. A probe series is done when every
+plausible feature has been tested, not when the results happen to be small.
+
+**Status:** confirmed. Remedy already specified (D-01's fixed-length
+windowing); not yet applied to the corpus. **56.4% is the "before" number** —
+re-run §2.4g after notebook 02 implements windowing; it should fall to
+~33.8%. `silence_ratio`'s residual lift should be watched separately and
+closed by real-audio padding (F-18), not by windowing alone.
+
+---
+
 
 ## Decisions
 
@@ -1664,6 +1760,91 @@ never committed.
 
 ---
 
+
+### D-20 · A no-backbone ablation arm, instead of a custom-trained encoder
+
+*2026-09-15* — response to an external proposal to replace YAMNet/BirdNET
+with a domain-specific encoder trained from scratch
+
+**The proposal, fairly stated.** Keep the six-config ablation as baselines and
+add a seventh arm: a model whose acoustic representation is learned from this
+project's own data rather than reused from a general-purpose pretrained
+network — log-mel spectrogram in, a trainable encoder, then the classifier.
+Framed as testing *"does a domain-specific representation beat generic
+pretrained ones, particularly under cross-location and cross-device
+conditions."* That is a legitimate research question, and the framing —
+baselines plus a proposed arm, not a replacement — is sound methodology in the
+abstract.
+
+**Why it does not fit this project's actual data, stated concretely rather
+than as a general objection.** The proposal's own worked example assumes a
+dataset shaped like a planned field-collection campaign: multiple forests,
+multiple recording devices, multiple balanced sub-datasets, so that
+cross-location and cross-device splits are meaningful. This corpus is not
+that. `chainsaw` and `vehicle` are 80 clips from **one** source (F-04);
+`human_voice` was six clips until §2.0c (F-03); several rigs are single-class
+(F-16, F-21). A from-scratch encoder has far more free parameters than the
+current thin classifier head, hunting for *any* separating signal — including
+which recording booth produced a clip. More capacity trained on thin,
+single-source data does not reduce that risk, it increases it. Concretely:
+YAMNet already heard thousands of real chainsaws before this project existed;
+an encoder trained fresh on 80 ESC-50 clips has heard one recording booth's
+worth. The classes where data is thinnest are exactly the classes where this
+proposal is riskiest, which inverts its own "more rigorous" framing.
+
+**Time cost, stated plainly.** Building and debugging a working encoder,
+guarding it against overfitting to recording conditions, and running the
+cross-splits described is weeks of work, not a config change — layered onto a
+thesis that already carries three architecture tiers, nine MLOps levels
+mapped against them, a full simulation environment, and fifteen objectives
+reconciled against all of it. Notebook 02 has not been rebuilt yet.
+
+**Decision: take the cheap 90% of the idea's value, decline the expensive
+10%.** Add a seventh ablation arm that needs no pretrained backbone at all —
+a small classifier over raw log-mel spectrograms directly:
+
+```yaml
+ablation:
+  configs:
+    - {name: yamnet_only,          backbones: [yamnet],          fusion: none}
+    - {name: birdnet_only,         backbones: [birdnet],         fusion: none}
+    - {name: early_concat,         backbones: [yamnet, birdnet], fusion: early}
+    - {name: late_mean,            backbones: [yamnet, birdnet], fusion: late_mean}
+    - {name: late_learned,         backbones: [yamnet, birdnet], fusion: late_learned}
+    - {name: per_class,            backbones: [yamnet, birdnet], fusion: per_class_routing}
+    - {name: raw_spectrogram_baseline, backbones: [],            fusion: none}
+```
+
+This slots into D-12's existing protocol (`select_on: calib`, `report_on:
+test`, five seeds) unchanged, needs no fine-tuning of a large model, and needs
+no new field data. It answers the *inverse* of the original proposal's
+question, and does so honestly at this project's actual data scale: **is
+transfer learning from a general-purpose backbone necessary here, or would a
+model trained purely on this corpus do as well?** On thin, single-source
+classes it is expected to do *worse* than the frozen-backbone configs, and
+demonstrating that empirically is a legitimate, citable result — "we tested
+whether transfer learning was necessary at this data scale, and it
+demonstrably was" — rather than an assumed justification for the existing
+design.
+
+**Implementation note.** `acoustic/ablation.py:compute_embeddings` currently
+takes one `backbone: str` and returns a cached embedding array; a `backbones:
+[]` config has no backbone to embed with; and instead computes a fixed-size
+log-mel spectrogram (or a small trainable conv stack over it) directly from
+the audio, cached the same way. This needs a code path, not just a config
+entry — flagged here so it is not overlooked when `compute_embeddings` is
+implemented.
+
+**Deferred, not declined.** A genuinely domain-specific encoder, fine-tuned or
+trained from scratch, belongs in **Future Work**, tied explicitly to "once a
+dedicated field-collection campaign across multiple locations and devices
+exists" — which is honest about why it was not attempted now, and costs a
+paragraph rather than a second thesis.
+
+**Status:** agreed. Seventh ablation arm added to `config.yaml`; the
+`compute_embeddings` code path for it is not yet implemented.
+
+---
 
 ## Corrections
 

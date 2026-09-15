@@ -114,6 +114,13 @@ acoustic:
       - {name: late_mean,     backbones: [yamnet, birdnet],  fusion: late_mean}
       - {name: late_learned,  backbones: [yamnet, birdnet],  fusion: late_learned}
       - {name: per_class,     backbones: [yamnet, birdnet],  fusion: per_class_routing}
+      # No pretrained backbone at all -- a small classifier over raw log-mel
+      # spectrograms. Answers the inverse question: is transfer learning from
+      # a general-purpose backbone actually NECESSARY at this data scale, or
+      # would a model trained purely on our own corpus do as well? Expected
+      # to underperform on thin, single-source classes (chainsaw, vehicle,
+      # F-04) -- that expected gap IS the result. See ACOUSTIC_NOTES.md D-20.
+      - {name: raw_spectrogram_baseline, backbones: [],       fusion: none}
 
     # Protocol guards against selecting on the test set.
     seeds: [0, 1, 2, 3, 4]        # report mean +/- sd; differences inside seed

@@ -61,6 +61,15 @@ def compute_embeddings(records: list[dict], backbone: str, cache_dir: str) -> st
 
     Returns the path to the cached array. Subsequent ablation runs read this
     rather than recomputing, which is what makes testing six configs cheap.
+
+    `backbone` is one of "yamnet" / "birdnet" for six of the seven configs.
+    The seventh, `raw_spectrogram_baseline` (D-20), passes an empty
+    `backbones: []` and has no pretrained model to embed with -- this
+    function is not called for it. That config instead computes a fixed-size
+    log-mel spectrogram directly from the audio (e.g. via
+    `librosa.feature.melspectrogram`), cached the same way, so `train_head`
+    below can stay backbone-agnostic. Not yet implemented; flagged here so it
+    is not silently skipped when this file moves past NotImplementedError.
     """
     raise NotImplementedError
 
