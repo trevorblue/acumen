@@ -547,7 +547,27 @@ the *unrealistic* part, and a model tuned to full-band audio would degrade in
 the field. Training with band-limit augmentation is closer to the deployment
 condition, not further from it.
 
-**Status:** open. D-02 upgraded from recommended to required.
+**Status:** **not supported by measurement — see C-03, and the probe results.**
+This entry reasoned from sample-rate metadata that bandwidth *would* split the
+corpus along class lines, and on that basis D-02 was upgraded to "required".
+The bandwidth probe then measured the claim directly:
+
+```
+chance               : 33.8%
+bandwidth-only probe : 35.2%   (+1.5%)
+```
+
+Essentially chance, with **0.000 recall** for `chainsaw`, `vehicle` and
+`human_voice`. Class means for energy above 4 kHz overlap almost completely
+(ambience 0.140, gunshot 0.143).
+
+**D-02 is back to *recommended*, not required** (C-03). It remains worth doing
+because band-limiting models real distance attenuation (D-16's interaction
+note), but not as a remedy for a shortcut that measurement does not find.
+
+The lesson is the same one F-19 records from the other direction: reasoning
+from metadata about what a model *could* exploit is a hypothesis, and the probe
+is what settles it.
 
 ### F-16 · Shortcut exposure, per class: two protected, two exposed
 *2026-09-14* — the summary of F-02, F-15 and C-03 in one place
