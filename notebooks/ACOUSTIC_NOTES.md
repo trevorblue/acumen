@@ -1436,6 +1436,92 @@ notebook 02. FSC22 deferred pending dedup, not rejected.
 
 ---
 
+### D-23 · Rig-stratified balanced sampling, over a decode-once cache
+
+*2026-09-17* — settles how notebook 02 handles a 64,359-file corpus
+
+**The framing matters: this is a correctness decision first, a compute
+decision second.** It would be easy to present sampling as a concession to a
+slow machine. It is not.
+
+**The corpus is roughly 70:1 imbalanced, and was 376:1 before F-27.**
+
+| Class | Files |
+|---|---:|
+| `ambience` | 31,192 |
+| `human_voice` | 29,439 (after Luhya) |
+| `gunshot` | 12,236 |
+| `animal_normal` | 11,703 |
+| `chainsaw` | ~445 |
+| `vehicle` | 314 |
+| `animal_distress` | ~290 |
+
+Trained on those proportions, the cheapest way for a model to reduce its loss
+is to predict `ambience` and ignore every rare class, because the rare classes
+contribute almost nothing to the objective. **Balancing is therefore required
+for the model to learn the threat classes at all**; the reduction in compute is
+a side effect, not the motivation.
+
+---
+
+**1. Cap each class, and stratify the draw by rig and by recording.**
+
+```
+for class in classes:
+    for rig in rigs supplying that class:        # spread across rigs
+        for recording in rig:                    # spread across recordings
+            take N windows
+```
+
+The stratification is the part that earns its place. Drawing 2,500 `ambience`
+windows uniformly would take roughly 90% of them from `katsis_background`
+(28,195 Belize files), reproducing F-07's problem inside the sample itself.
+Stratifying by rig forces Tsavo, Congo, Freesound and Rodopi to appear.
+
+**Cap: ~2,500 clips per class**, giving ~17,500 total.
+
+**Every clip of every rare class is used.** `chainsaw`, `vehicle` and
+`animal_distress` all sit below the cap, so sampling discards nothing from
+them — it only removes surplus from classes that have far too much.
+
+---
+
+**2. Decode once, cache to disk, never decode again.**
+
+The expensive operation is decoding and resampling, not windowing. It runs once:
+
+```
+raw audio -> decode + resample 16 kHz + mono + window 3.0 s + normalise -> .npy
+             hours, ONE TIME                                                seconds to reload
+```
+
+One 3 s clip at 16 kHz is 48,000 float32 = 192 KB, so ~17,500 clips is about
+**3.4 GB cached**. Afterwards every probe, augmentation test and ablation reads
+from cache in seconds. This mirrors the pattern `acoustic/ablation.py` already
+specifies for frozen-backbone embeddings, and is what makes testing seven
+ablation configs cheap rather than seven times expensive.
+
+---
+
+**3. Process in resumable batches, holding nothing large in memory.**
+
+Not a theoretical concern on this machine: `pq.read_table()` on ESC-50 already
+failed with `ArrowMemoryError` at 0.44 GB free RAM, and the fix was streaming
+in 50-row batches. The same discipline applies here — write each batch to disk
+as it completes, skip clips already cached, and never materialise the corpus.
+
+---
+
+**What must be stated in the thesis.** The sampling cap, the rig-stratified
+draw, and the fact that headline numbers come from the balanced set rather than
+the raw corpus. The unused ~46,000 files are not deleted; the manifest records
+them, and the full corpus remains available for a confirmation run once the
+pipeline is settled.
+
+**Status:** agreed, to be implemented in notebook 02.
+
+---
+
 
 ## Decisions
 
