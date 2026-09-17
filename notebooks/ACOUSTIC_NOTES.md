@@ -1160,6 +1160,131 @@ closed by real-audio padding (F-18), not by windowing alone.
 
 ---
 
+### F-26 · `freesound_ambience` is label-contaminated, and it holds African ambience nobody counted
+
+*2026-09-16* — found by actually reading the folder's own metadata catalogue
+instead of repeating "90% Belize" from an earlier note
+
+`data/acoustic/freesound_ambience/meta/catalog_expanded.json` carries a
+descriptive `name`, `duration` and `license` for all **2,996 files (55.3
+hours)**. Nobody had read it. Two separate things fall out.
+
+**1. Threat-class audio is sitting inside the `ambience` class.**
+
+| Content | Files | Duration | Why it matters |
+|---|---:|---:|---|
+| vehicle | **234** | 3.0 h | `threat_map` says vehicle -> **threat, track and intercept** |
+| human_voice | 29 | 0.9 h | `threat_map` says human_voice -> **threat, verify authorisation** |
+| chainsaw | 3 | ~0 h | `threat_map` says chainsaw -> **threat, investigate** |
+| **gunshot** | **1** | ~0 h | `An AK-47 being shot // distinctive metallic kalashnikov-esque report` |
+
+Under the current folder-level label policy every one of these is labelled
+`ambience`, whose verdict is **`normal`**. The corpus therefore teaches, as
+ground truth, that an AK-47 firing is a normal background sound requiring no
+action. That single file is the clearest case, but the 234 vehicle files are
+the bigger training signal.
+
+**The nuance that decides the remedy.** Most of the 234 are not dedicated
+vehicle recordings — they are genuine field ambience *containing* distant
+traffic: `Windy field ambience with insects and distant traffic`,
+`Wind Mistral_Medium_Dry Grass_Crickets_Distant traffic`. They are not
+mislabelled so much as **single-labelled**, and the clip genuinely contains
+two classes at once.
+
+**This is exactly the case D-07 chose sigmoid multi-label output for.** A clip
+holding wind, crickets and a distant engine should score high on `ambience`
+*and* `vehicle` simultaneously, because both are true. The defect is not the
+audio, it is the one-label-per-folder policy applied to it.
+
+**2. African ambience exists on disk and was never counted.**
+
+F-07 recorded that `ambience` contains "almost no Tsavo". True, but the
+stronger claim that it is ~90% Belize rainforest overlooked **20 African
+recordings, 0.4 hours**, already present:
+
+```
+African bush in Mali. Some birds and light wind.        115.5 s
+Wind in the African bush (Mali)                         108.0 s
+Cows herd walking at night in the African bush (Mali)   170.7 s
+Night in the Serengeti with elephant rumble              29.0 s   <- East African savanna
+Uganda village at night                                  78.1 s
+AMB Outside Night Time Suburban Area South Africa       140.5 s
+South Africa - St. Lucia Forest & Bird Ambience          59.9 s
+Rumble of the rain in Africa during the rain season      59.1 s
+```
+
+0.4 hours is not a solution to F-07 — D-08's mining of the 2,033 GBIF Tsavo
+recordings remains the real fix. But "the corpus contains no African ambience"
+was wrong, and the Serengeti recording in particular is the same broad
+ecosystem as Tsavo.
+
+**3. A licensing constraint that has to reach the thesis.**
+
+| Licence | Files |
+|---|---:|
+| CC0 (public domain) | 1,367 |
+| CC BY (attribution) | 1,272 |
+| **CC BY-NC (non-commercial)** | **346** |
+| Sampling+ | 11 |
+
+**346 files are non-commercial-only.** Any model trained on them inherits that
+restriction. This needs either an attribution appendix, or exclusion of the
+NC subset, decided deliberately rather than discovered at submission.
+
+**Status:** confirmed by reading the catalogue. Remedy in **D-21**.
+
+---
+
+### D-21 · Re-label `freesound_ambience` from its catalogue, not its folder
+
+*2026-09-16* — remedies F-26
+
+**1. Use the catalogue as a label source, not the folder name.** Every file has
+a human-written `name`. Notebook 02 parses it and assigns **multi-label**
+targets, which is what D-07's sigmoid head already expects:
+
+```python
+# a clip can be BOTH, and usually is
+"Windy field ambience with insects and distant traffic"
+    -> ambience: 1, vehicle: 1
+```
+
+**2. Quarantine, do not silently delete, the hard cases.** The AK-47 file and
+the three chainsaw files are genuine threat-class audio. Two defensible
+options, and the choice must be recorded:
+
+- **promote** them into their true class, which adds a *second source* for
+  `chainsaw` and would make leave-one-source-out (D-13) runnable for a class
+  that currently cannot support it (F-04); or
+- **exclude** them, on the grounds that four files cannot be validated by
+  listening at scale and a wrong positive label is worse than a missing one.
+
+**Preference: promote the 3 chainsaw files, exclude the single gunshot.**
+Chainsaw gains a second rig, which is structurally valuable. One gunshot file
+adds nothing to a class that already has 12,236 files, and a mislabelled
+positive in a threat class is the costlier error.
+
+**3. The 234 vehicle-bearing ambience clips are an asset, not a liability.**
+They are real recordings of an engine at distance, mixed into real
+environmental background — which is precisely the deployment condition O13's
+augmentation tries to synthesise. Multi-labelled, they become the most
+realistic `vehicle` training data in the corpus, and they give `vehicle` a
+**second source**, which ESC-50 alone cannot provide (F-04).
+
+**4. Record the licence split.** Tag every record with its licence in the
+manifest so the NC subset can be filtered on demand, and so the attribution
+list can be generated rather than reconstructed later.
+
+**Expected effect on the rig baseline.** `freesound_ambience` currently counts
+as a single-class rig (2,996 files, `ambience`), which inflates the 86.9%
+figure. Re-labelling makes it multi-class, and it is the third-largest rig in
+the corpus — so this should *lower* the honest baseline, in the same way the
+Katsis pairing and ESC-50 do (F-16, F-21).
+
+**Status:** agreed, to be implemented in notebook 02 before splitting.
+
+---
+
 
 ## Decisions
 
