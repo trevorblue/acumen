@@ -1343,9 +1343,38 @@ ambience** therefore stands, and cannot be closed by acquisition. The remedy
 remains D-08 plus scoping the thesis claim to *Kenyan* rather than *Tsavo*
 ambience, with the residual domain gap stated explicitly.
 
-**Status:** acquired and checksum-verified into
-`data/acoustic/chainsaw_rodopi/`. Fetch script:
-`notebooks/fetch_chainsaw_rodopi.py`. Candidate search recorded in
+**Measured yield, after parsing the TextGrids and excluding the duplicate:**
+
+| | |
+|---|---:|
+| Unique recordings | 8 |
+| Total span | **7.92 h** |
+| Discrete chainsaw events | **535** |
+| Labelled chainsaw audio | **18.1 min** |
+| Labelled non-event audio | **7.61 h** |
+| 3.0 s windows from chainsaw | ~362 |
+| 3.0 s windows from ambience | ~9,132 |
+
+**This roughly quadruples the chainsaw class and triples its duration.**
+`esc50_chainsaw` is 80 clips totalling 6.7 minutes; Rodopi adds 18.1 minutes
+across **535 distinct events** recorded at varying distances and conditions.
+Event diversity matters more than the minute count: 535 separate onsets is far
+more variation than 80 curated clips of a saw held near a microphone.
+
+**Average event length is ~2 s**, shorter than the 3.0 s window (D-01), so
+onset-centred windowing (F-05) is not optional here — a naive fixed grid would
+split most events across two windows and label both partially.
+
+**The 7.61 h of non-event audio is the second prize.** It is real ARU forest
+background from the same deployment, which makes `chainsaw_rodopi` a genuine
+**two-class rig** and therefore *lowers* the rig baseline (F-16, F-21). It is
+Greek temperate forest, not Kenyan savanna, so it does not address F-07 — but
+as matched-condition negatives for the chainsaw positives it is exactly the
+structure the Katsis pairing provides for gunshots.
+
+**Status:** acquired, checksum-verified, TextGrids parsed and measured into
+`data/acoustic/chainsaw_rodopi/`. All 18 files downloaded, 0 failures. Fetch
+script: `notebooks/fetch_chainsaw_rodopi.py`. Candidate search recorded in
 `notebooks/CANDIDATE_DATASETS.md`.
 
 ---
