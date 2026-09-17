@@ -1522,6 +1522,99 @@ pipeline is settled.
 
 ---
 
+### F-28 · The remedies verified — and a probe that was asking two questions
+
+*2026-09-17* — notebook 02 §7, the before/after that D-01 and D-16 existed for
+
+**Headline: the two shortcuts notebook 01 measured are closed.**
+
+| Feature family | Before (nb 01) | After preparation | Verdict |
+|---|---:|---:|---|
+| **LEVEL** (`rms`, `dbfs`) | part of 43.4% | **−0.0% vs chance** | **CLOSED** — D-16 |
+| **duration** | **56.4%** (+22.6%) | **CONSTANT** | **removed by construction** — D-01 |
+| DC offset | part of 57.2% | +2.1% | **CLOSED** |
+| padding (`silence_ratio`) | part of 57.2% | +6.6% | reduced 3x, residual |
+| codec (`spectral_flatness`) | part of 57.2% | +7.4% | halved, residual |
+| SHAPE (`crest`, `peak`) | — | +13.8% | **expected, not a confound** |
+
+**Proof the contract is applied, not merely written:**
+
+```
+rms       = 0.0500 +/- 0.0000   in every one of 7 classes
+duration  = 3.0    +/- 0.0      in every one of 7 classes
+```
+
+Zero variance is a stronger result than a reduced number. The features were not
+weakened, they were **removed by construction** — nothing can be predicted from
+a column identical in every clip.
+
+---
+
+**The verification's own first verdict was wrong, and the way it was wrong is
+the finding.**
+
+The first run reported `NOT FIXED` for loudness at +12.3% over chance, while
+the per-class table alongside it showed `rms = 0.0500 +/- 0.0000`. Both could
+not be true. The probe had grouped four features as one "loudness family":
+
+| Feature | What it measures once RMS is fixed |
+|---|---|
+| `rms`, `dbfs` | **level** — set by the recording chain. A confound. |
+| `crest`, `peak` | **shape** — set by the sound source. Genuine content. |
+
+At identical RMS, mean peak is 0.837 for `gunshot` against 0.305 for
+`human_voice`. That is not a recording artefact — **a gunshot is impulsive and
+speech is not**, and a classifier should use it. Calling it a shortcut is like
+calling "has a beak" a shortcut for birds.
+
+**Lesson, and it generalises past this project:** a probe over a bundle of
+features cannot distinguish a removed confound from legitimate signal that
+happens to live in the same bundle. Probe families must be split along the
+*causal* line — what the recording chain controls versus what the source
+controls — not along convenience. Grouped probes can mis-score a remedy in
+either direction.
+
+---
+
+**Two real bugs the split probe then exposed.**
+
+**1. F-18's remedy was written but never wired up (+22.7%).** `window_fixed()`
+accepted an `ambience_pool` argument and `prepare_clip()` never passed one, so
+its `None` default silently fell through to zero-padding — the exact behaviour
+F-18 warned against. `silence_ratio` alone predicted class at +22.7% over
+chance.
+
+Building a real ambience pool and passing it cut that to **+6.6%**.
+
+> *Explicit is better than implicit.* A default argument that quietly does the
+> wrong thing is worse than no default: the remedy appeared complete in review
+> and was absent in execution. Nothing in the code said so; only the probe did.
+
+**2. DC offset was never addressed (+9.5%).** A constant offset is a trace of
+the recording chain, and RMS normalisation **scales** a signal without
+**shifting** it. Subtracting the mean — one line — took it to +2.1%, closed.
+
+---
+
+**What remains open, honestly.**
+
+- **padding +6.6%.** Reduced threefold but not gone. Short clips are now mixed
+  into real ambience rather than silence, yet the mixture is still faintly
+  detectable. Worth one more pass: vary the mixing gain, and randomise where in
+  the window the event sits.
+- **codec +7.4%.** Halved as a side effect of DC removal and normalisation.
+  Closing it properly would mean re-encoding the whole corpus through one codec,
+  or adding codec augmentation. Neither is free, and at +7.4% it is the smallest
+  remaining leak.
+- **SHAPE +13.8%** is not open. It is the model using acoustics, which is the
+  point.
+
+**Status:** D-01 and D-16 verified closed with before/after evidence. DC
+closed. Padding and codec reduced, residual documented rather than rounded
+away.
+
+---
+
 
 ## Decisions
 
