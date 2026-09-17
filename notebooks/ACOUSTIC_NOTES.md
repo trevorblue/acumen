@@ -1285,6 +1285,128 @@ Katsis pairing and ESC-50 do (F-16, F-21).
 
 ---
 
+### F-27 · The `chainsaw` gap is closable, and the fix ships with event onsets
+
+*2026-09-17* — searched Zenodo, GitHub, Kaggle, IEEE DataPort and the
+ecoacoustics literature for the two gaps the inventory named
+
+**Acquired: Zenodo 5824433**, *A dataset of environmental audio recordings
+containing chainsaw events* (Stefanakis & Astaras, 2022).
+
+| | |
+|---|---|
+| Licence | **CC-BY-4.0** — attribution required, no NC clause |
+| Size | 454 MB |
+| Contents | 9 `.wav` + 9 `.TextGrid`, **8 unique recordings** (see below) |
+| Format | 8 kHz WAV, Cornell SWIFT ARUs |
+| Location | Rodopi Mountain-Range National Park, Greece, 2018–2019 |
+| Access | open, no registration |
+| Code | <https://github.com/spl-icsforth/An-open-access-system-for-long-range-chainsaw-sound-detection> (MIT, pretrained models included) |
+
+**Why this matters more than nine files suggests.** These are long environmental
+recordings, not clips, and every chainsaw event inside them carries a
+**human-annotated onset** in the paired TextGrid. That is the only source in
+this entire corpus that ships exact event times, and it is precisely what F-05's
+onset-aware windowing needs — everywhere else the positives are weakly labelled.
+
+**It is field audio, which ESC-50 is not.** `esc50_chainsaw`'s 80 clips are
+curated close-range recordings. This is a chainsaw heard *across a forest*,
+attenuated through vegetation, mixed with wind and birdsong. Together they give
+`chainsaw` a **second, genuinely different rig**, which makes leave-one-
+source-out (D-13) runnable for a class that could not support it (F-04).
+
+**The published dataset contains a duplicate, found by checksum.**
+
+```
+RP3_0h30_to1h20.wav   md5:6bbce1d8e1c513af5a3e272a428c6255
+RP6_0h30_to1h20.wav   md5:6bbce1d8e1c513af5a3e272a428c6255   <- byte-identical
+RP3_0h30_to1h20.TextGrid  md5:bb82f28b510c9f952937817f6fcf6bf0
+RP6_0h30_to1h20.TextGrid  md5:bb82f28b510c9f952937817f6fcf6bf0   <- also identical
+```
+
+The same 48.2 MB recording is published twice under two names. **8 unique
+recordings, not 9.** Counting both would inflate the corpus and, far worse,
+could place the same audio in train *and* test. This is a published, peer-
+reviewed dataset — a useful reminder that D-04's dedup is not defensive
+paranoia about our own handling, but a guard against defects in sources we did
+not create.
+
+**Caveat: 8 kHz**, below the 16 kHz ingest target (D-01), so it enters as a
+band-limited source under **D-03** — train-only, never in reported test
+numbers, the same treatment `katsis_*` and `swahili_callcenter` already get.
+
+**What the search did NOT find: Tsavo ambience.** No open Kenyan-savanna
+soundscape corpus exists. Closest candidates were Kibale NP Uganda (tropical
+forest, availability unconfirmed) and BioSoundSCape (fynbos, wrong biome). The
+shortfall against `DATA_REQUIREMENTS.md`'s stated **20–50 h minimum of Tsavo
+ambience** therefore stands, and cannot be closed by acquisition. The remedy
+remains D-08 plus scoping the thesis claim to *Kenyan* rather than *Tsavo*
+ambience, with the residual domain gap stated explicitly.
+
+**Status:** acquired and checksum-verified into
+`data/acoustic/chainsaw_rodopi/`. Fetch script:
+`notebooks/fetch_chainsaw_rodopi.py`. Candidate search recorded in
+`notebooks/CANDIDATE_DATASETS.md`.
+
+---
+
+### D-22 · Rodopi enters as a train-only rig; FSC22 waits for dedup
+
+*2026-09-17* — implements F-27, and defers a tempting but risky second source
+
+**1. Rodopi joins the corpus as `chainsaw_rodopi`, train-only.**
+
+- **Drop the duplicate**: keep `RP3_0h30_to1h20`, exclude `RP6_0h30_to1h20`.
+  Record the exclusion rather than silently deleting the file.
+- **Band-limited (D-03)**: 8 kHz, so train-only. It may not appear in any
+  reported test number.
+- **Parse the TextGrids** to extract chainsaw onsets. Praat TextGrid is a plain
+  text interval format; no Praat install is needed to read it. These onsets
+  drive F-05's onset-aware windowing for this source.
+- **Mine the negatives too.** Each recording is mostly *not* chainsaw. The
+  non-event stretches are real forest ambience from a genuine ARU deployment,
+  which makes this a **two-class rig** — chainsaw *and* ambience — exactly the
+  structural property that lowers the rig baseline (F-16, F-21). Do this in the
+  same pass as D-08's silence mining.
+
+**2. The detector becomes a third-party benchmark, not our model.**
+
+The authors' MIT-licensed repository ships pretrained models and was evaluated
+on precisely this data. That allows a comparison no internal ablation can give:
+*"on the authors' own evaluation set, our dual-backbone classifier scored X
+against their published system's Y."* A third-party baseline is materially
+stronger than comparing our configs only against each other, and it slots into
+the same protocol as D-20's `raw_spectrogram_baseline`.
+
+**Honest limits on that comparison.** Their training data was never released, so
+we cannot verify what their model saw, and their system targets a single class
+where ours targets seven. Report it as an external reference point, not as a
+like-for-like contest.
+
+**3. FSC22 is deferred, deliberately, until dedup exists.**
+
+FSC22 (2,025 clips, 27 classes, covering chainsaw, axe, handsaw, generator and
+vehicle) would hit three thin classes at once. It is **not** taken now:
+
+- It was **built from Freesound audio**, and `freesound_ambience` is 2,996
+  Freesound files. Overlap is likely, and FSC22 renames everything to
+  `<class>_<n>.wav`, so **filename matching cannot detect it**. Only D-04's
+  decoded-audio hashing can.
+- Its **licence could not be verified** — Kaggle and MDPI both block automated
+  fetching. An unresolvable licensing question is not worth introducing into a
+  thesis corpus.
+- The clips it would add to `chainsaw` are the same *curated close-range* kind
+  we already have 80 of. Rodopi adds the kind we lack.
+
+**Sequence when it is revisited:** check the licence by hand → download to
+`data/acoustic/_staging/` where the survey cannot see it → run D-04 dedup
+against `freesound_ambience` → only then decide which classes to promote.
+
+**Status:** Rodopi agreed and acquired; ingest rules to be implemented in
+notebook 02. FSC22 deferred pending dedup, not rejected.
+
+---
+
 
 ## Decisions
 
