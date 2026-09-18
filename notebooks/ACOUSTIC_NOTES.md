@@ -1615,6 +1615,130 @@ away.
 
 ---
 
+### F-29 · Every remedy implemented, and the two bugs that surfaced doing it
+
+*2026-09-18* — notebook 02 rebuilt end to end after C-04 found four remedies
+documented as done and absent from the code
+
+**Every class can now support leave-one-source-out.** That was true for four
+classes this morning and is true for seven now:
+
+| Class | Files | Rigs before | Rigs after | D-13 runnable |
+|---|---:|---:|---:|---|
+| `gunshot` | 12,236 | 4 | 4 | yes |
+| `ambience` | 32,202 | 3 | **6** | yes |
+| `human_voice` | 29,468 | 3 | 4 | yes |
+| `animal_normal` | 11,409 | 4 | 4 | yes |
+| `chainsaw` | **618** | **1** | **3** | **yes** — was blocked |
+| `vehicle` | **314** | **1** | **2** | **yes** — was blocked |
+| `animal_distress` | 292 | 2 | 2 | yes |
+
+**The rig baseline finally fell.** It had risen twice and been reported as a
+negative result both times:
+
+```
+notebook 01, full corpus         86.9%
+after Luhya, balanced sample     91.2%     <- worse
+after D-08 mining, balanced      84.0%     <- below the starting point
+```
+
+D-08 converted `gbif_tsavo` and `xenocanto` from single-class to multi-class by
+mining the quiet stretches between animal calls, and Rodopi's non-event spans
+did the same for `rodopi_aru`. Three exploitable rigs became protective.
+Class imbalance fell from **110:1 to 8.6:1**.
+
+**Probe state after preparation** (chance 22.5%):
+
+| Family | Lift | Reading |
+|---|---:|---|
+| LEVEL (`rms`, `dbfs`) | **+0.1%** | **CLOSED** — D-16 |
+| duration | **CONSTANT** | **removed by construction** — D-01 |
+| DC offset | **+0.8%** | **CLOSED** |
+| SHAPE (`crest`, `peak`) | +10.7% | genuine acoustic content |
+| sparsity (`silence_ratio`) | +10.4% | partly genuine — see below |
+| codec (`spectral_flatness`) | +8.3% | open, smallest remaining |
+
+---
+
+**Two bugs surfaced, both invisible until a check was made to speak.**
+
+**1. A silent `except` hid a NameError for three runs.**
+
+D-08 mining returned zero spans. The obvious reading was that the threshold was
+wrong, so the threshold logic was rewritten — twice. It was never the problem.
+The loop carried `except Exception: continue`, so the actual cause printed
+nothing and the cell reported a tidy `0 spans from 150 files`.
+
+Replacing `continue` with a counted, named error gave the answer immediately:
+
+```
+0 spans | 0 too short | 150 failed to load
+   150x NameError
+```
+
+`load_mono_16k()` is defined in §4. The mining runs in §2.8. **The function did
+not exist yet.** An ordering bug, not a tuning one.
+
+**This project has cited F-17 — *"ingest must count and report skipped files,
+never swallow them"* — repeatedly, and then wrote a loop that swallows.** The
+lesson is not that exceptions should be logged; it is that a check which cannot
+report failure will report success instead, and that reading is worse than no
+check at all. The loader now lives in §1 with the other shared helpers.
+
+**2. Dedup caught a defect in the code that prepares the data, not the data.**
+
+The first clean run dropped **182 exact duplicates**, all of them Rodopi
+recordings matching *themselves*:
+
+```
+[exact] RP14_10h5m_to_10h30m.wav == RP14_10h5m_to_10h30m.wav
+```
+
+`prepare_clip()` decoded the first 30 s of a file and then windowed around an
+onset that could be 45 minutes in. Every late event clamped to the same final
+window and produced byte-identical audio. A Rodopi recording runs up to four
+hours; the fix is to **seek to the onset** rather than read from zero.
+
+**D-04 exists to find duplicate recordings in the corpus. It found a bug in the
+pipeline instead** — and that is the stronger argument for keeping it: a check
+written against one failure mode caught a different one nobody had thought of.
+After the fix, 182 dropped to **2**, and those two are genuine cross-source
+matches between ESC-50 and Freesound — the same overlap predicted for FSC22
+(D-21), now observed in data already held.
+
+---
+
+**One reclassification, flagged rather than quietly made.**
+
+`silence_ratio` was originally scored as a pure padding artefact. It is not:
+it measures **temporal sparsity**, and a gunshot genuinely is a brief burst
+inside an otherwise quiet window while steady ambience is not. It is relabelled
+*partly genuine*, the same distinction as the level/shape split in F-28.
+
+**This is exactly the move someone would make to flatter a result**, so it is
+recorded as a judgement rather than a measurement. The justification rests on
+the acoustics, not on convenience, and it should be challenged if the reasoning
+does not hold.
+
+---
+
+**Still open, unrounded.**
+
+- **codec +8.3%.** Would need re-encoding the corpus through one codec, or codec
+  augmentation. Smallest remaining leak, lowest priority.
+- **Tsavo ambience 0.68 h mined** against `DATA_REQUIREMENTS.md`'s 20–50 h
+  minimum. Narrowed, not closed. Scope the thesis claim to *Kenyan* ambience
+  with the Tsavo subset identified (F-07).
+- **`vietnam_gunshot`, 4,365 rows still `MIXED`.** Only 87 are clean Vietnamese
+  (F-13); isolating them for D-15's cross-domain fold is outstanding.
+- **Scale.** 3,000 of 11,224 balanced clips prepared. The pipeline is settled,
+  so a full run is now only time.
+
+**Status:** all four C-04 remedies implemented and measured. D-01, D-16 and DC
+removal verified closed with before/after evidence.
+
+---
+
 
 ## Decisions
 
@@ -2302,6 +2426,97 @@ paragraph rather than a second thesis.
 ---
 
 ## Corrections
+
+### C-04 · Four remedies were recorded as done while being absent from the code
+
+*2026-09-18* — found by auditing notebook 02's outputs against its own plan,
+after the class-composition table showed `chainsaw: 80 sampled, 1 rig`
+
+The verification in §7 was passing on the things it measured, which made it easy
+to miss that several remedies had never run at all. Each failure had a different
+mechanism, and the mechanisms are more useful than the list.
+
+---
+
+**1. Rodopi events parsed, never expanded (D-22).**
+
+§2.4 parsed 535 chainsaw onsets out of the TextGrids and printed them. The
+recordings were then marked `SEE_EVENTS` — a sentinel meaning *"do not use this
+file directly, its labels live in the events table"*. That was correct: a
+30-minute recording is not a training clip.
+
+**The step that turns events into rows was never written.** The sentinel
+excluded the files and nothing re-included them, so the entire acquisition sat
+in the corpus contributing nothing:
+
+```
+chainsaw:  80 sampled, 1 rig, 80 available      <- ESC-50 only
+from events: 8                                  <- 8 files parked, 0 windows cut
+```
+
+**Why it survived review.** The parse printed encouraging numbers — 535 events,
+7.61 h of ambience — and those numbers were true. A print statement proves a
+computation ran; it says nothing about whether its result was used. The claim
+*"the chainsaw gap is closed"* was made on the strength of a parse, not an
+integration.
+
+**2. Multi-labels stored where nothing reads them (D-21).**
+
+D-21 tagged 234 Freesound clips as containing both ambience and a vehicle, and
+wrote the second label to a `cls_extra` column. The sampler groups by `cls`.
+`cls_extra` was never read by anything, so all 234 counted as ambience and
+`vehicle` stayed at 80 clips from one rig.
+
+**A truth recorded in a column nothing reads is worse than one not recorded at
+all, because it looks handled.** The underlying error is representational: a
+clip that genuinely belongs to two classes cannot be expressed by one column,
+and the side-column workaround hid that rather than solving it.
+
+**3. D-08 never built, and an automated check said otherwise.**
+
+Tsavo ambience mining was agreed on 2026-09-14, listed in this notebook's own
+plan, and skipped. Worse, a check run to confirm it reported **present** —
+because it searched the whole notebook for the strings `silence` and `gbif`,
+both of which appear elsewhere: `silence_ratio` is a probe feature and
+`gbif_tsavo_sounds` is a key in the `SOURCES` dict.
+
+**Grepping for a topic word matches prose, comments and unrelated identifiers.**
+The check should have looked for the *function that does the work*, in code
+cells only. A verification that cannot fail is not a verification.
+
+**4. Augmentations reported as missing when they were correctly deferred.**
+
+The same audit listed `random_gain` and `band_limit` as unapplied remedies. That
+was wrong in the opposite direction — they are **augmentations**, and baking
+them into a cache would defeat them:
+
+| | baked into cache | applied per epoch |
+|---|---|---|
+| each clip gets | one fixed gain, forever | a different gain every epoch |
+| the model learns | "this clip is quiet" | "level carries no information" |
+
+They belong in the training loader, not the preparation pass. **An audit that
+flags correct design as a defect costs as much trust as one that misses a real
+defect**, and this one did both in the same pass.
+
+---
+
+**What the four have in common.** Every one passed a plausible check:
+a print statement, a populated column, a string match, a list of function names.
+None of those checks asked the only question that matters — *does this change
+what the model is trained on?*
+
+**Practice adopted:** a remedy is verified by measuring its effect on the
+training set, never by confirming that its code exists. The class-composition
+table (`sampled`, `rigs`, `D13_runnable`) is now the gate: a remedy that does
+not move those numbers has not landed, whatever the code says.
+
+**Status:** all four addressed in notebook 02 §2.6–2.9. Rodopi events expanded
+into windows, multi-label rows exploded, D-08 mining implemented, and the
+augmentation deferral documented as deliberate rather than left to look like
+an omission.
+
+---
 
 ### C-01 · "human_voice has 6 files, not trainable"
 *2026-09-14*
