@@ -2653,8 +2653,162 @@ ordinary split assignment and checked in §6.1.
 
 ---
 
+### D-25 · Add Perch 2.0 and BEATs-bio as measured arms, not assumed upgrades
+
+*2026-09-18* — both newer than BirdNET and plausibly better for the animal
+classes, but each carries a constraint the current pair does not
+
+**Why look at all.** `animal_normal` (11,409 files) and `animal_distress` (292)
+are carried almost entirely by BirdNET, which is why it is in the stack. Two
+models released since are candidates:
+
+| | Perch 2.0 | BEATs-bio |
+|---|---|---|
+| Source | Google Research, 2025 | Earth Species Project |
+| Hugging Face | `cgeorgiaw/Perch` | `EarthSpeciesProject/esp-aves2-sl-beats-bio` |
+| Architecture | EfficientNet-B3 | BEATs, post-trained on bioacoustics |
+| Species | **~15,000** (BirdNET ~6,000) | n/a — encoder only |
+| Embedding | 1536-d | 768-d |
+| **Licence** | **Apache-2.0** | **CC-BY-NC-SA-4.0** |
+| Input | **32 kHz, 5.0 s** | 16 kHz, variable |
+
+---
+
+**Constraint 1 — Perch does not fit the D-01 contract.**
+
+D-01 fixes every clip at **16 kHz / 3.0 s**. Perch expects **32 kHz / 5.0 s**.
+
+Upsampling 16 kHz to 32 kHz does not restore the discarded band; it only
+satisfies the input shape while feeding the model silence above 8 kHz — in a
+frequency range where bird calls carry much of their information, and which is
+the reason to prefer Perch in the first place.
+
+**Doing this properly means a second cache** at 32 kHz / 5.0 s built from the
+original files, roughly **3.3x the size per clip** of the existing one. That is
+a real cost and should be paid deliberately, not discovered mid-experiment.
+
+**Constraint 2 — BEATs-bio is CC-BY-NC-SA-4.0.**
+
+Non-commercial is already present in this project (346 Freesound files, and the
+Kenyan Swahili corpus). **Share-alike is the newer problem**: it can propagate
+to derivative works, and a model trained through that encoder is arguably
+derivative. For a thesis this is likely acceptable; for anything deployed or
+released it needs a licence review, not an assumption.
+
+**BirdNET is also CC-BY-NC-SA-4.0**, so this adds no new restriction relative to
+the current stack — but it does mean that swapping BirdNET for **Perch
+(Apache-2.0)** would make the whole stack permissively licensed, which
+`beats_bio` would then undo.
+
+---
+
+**Decision: add four arms to the D-12 ablation, measure, and let the numbers
+choose.**
+
+```yaml
+- {name: perch_only,    backbones: [perch_v2],          fusion: none}
+- {name: beats_only,    backbones: [beats_bio],         fusion: none}
+- {name: perch_birdnet, backbones: [perch_v2, birdnet], fusion: early}
+- {name: yamnet_perch,  backbones: [yamnet, perch_v2],  fusion: early}
+```
+
+This follows D-20's reasoning exactly: a newer model is a **hypothesis**, and
+the existing protocol (`select_on: calib`, `report_on: test`, five seeds)
+already exists to test hypotheses. Swapping BirdNET out on the strength of a
+model card would be the same error as assuming dual-backbone helps.
+
+**What would make the swap worth its costs.** Perch earns the second cache only
+if it beats BirdNET on `animal_normal` and `animal_distress` by more than seed
+variance. If it does not, the extra cache and the 32 kHz pipeline are pure
+overhead and the finding is *"a newer, larger bioacoustic model did not help at
+this data scale"* — which is a legitimate result and worth reporting either way.
+
+**Practical entry point:** `kitzeslab/bioacoustics-model-zoo` wraps Perch and
+others behind `predict` / `embed` / `train`, which avoids writing a loader per
+backbone.
+
+**Status:** declared in `config.yaml`. Not yet implemented — needs the 32 kHz
+cache for Perch and the `avex` package for BEATs-bio.
+
+---
+
 
 ## Corrections
+
+### C-06 · `config.yaml` never parsed — for the entire project
+
+*2026-09-18* — found only because adding backbone entries meant loading the
+file for the first time
+
+**One missing space made the file invalid YAML:**
+
+```yaml
+operationally_constrained:{ miss: 3,  false_alarm: 2 }
+                          ^ YAML requires a space after the colon
+```
+
+`yaml.safe_load()` raises `ScannerError: mapping values are not allowed here`.
+Verified against the committed version at `HEAD`, so this is **not** a defect
+introduced today — **the file has never been loadable.**
+
+---
+
+**What that means for everything recorded as “declared in config.yaml”.**
+
+These decisions were all marked as implemented on the grounds that they were
+written into the config:
+
+| Decision | Recorded status |
+|---|---|
+| D-07 sigmoid multi-label head | "agreed. To be reflected in `acoustic/train.py`" |
+| D-09 seven-class taxonomy | "**IMPLEMENTED** in `config.yaml`" |
+| D-11 dual-backbone fusion | "agreed, declared in `config.yaml`" |
+| D-12 ablation protocol | "agreed, declared in `config.yaml`" |
+| D-15 leave-one-corpus-out | "agreed, declared in `config.yaml`" |
+
+**All of it was text in a file no program could read.** The `threat_map`, the
+class list, the ablation table, the rule-detector thresholds — none of it could
+ever have reached code.
+
+**Why it went unnoticed.** Nothing had loaded the file yet. Notebooks 01 and 02
+hard-code their own constants (`TARGET_SR`, `CLIP_SEC`, `CLASSES`,
+`THREAT_MAP`), so they ran fine while silently duplicating what the config was
+supposed to own. The duplication *is* what hid the fault: two sources of truth,
+one of them broken, and the working one made the broken one invisible.
+
+**This is C-04's pattern again, in a new place.** A thing was recorded as done
+because it had been *written*, and nothing checked whether it could be *used*.
+The remedy is the same: verify the artefact, not the intention.
+
+---
+
+**Fixes applied.**
+
+1. **The space.** `config.yaml` now parses.
+2. **A guard in notebook 02.** The config is loaded and asserted against the
+   notebook's own constants:
+
+```python
+assert ACO["sample_rate"] == TARGET_SR
+assert ACO["clip_seconds"] == CLIP_SEC
+assert list(ACO["classes"]) == CLASSES
+assert ACO["threat_map"] == THREAT_MAP
+```
+
+If the file breaks again, or drifts from what the notebook actually does, the
+run stops. **A config that is never loaded cannot be wrong in any way that
+matters — and cannot be right either.**
+
+**Still outstanding:** notebooks 01 and 02 should eventually *read* their
+constants from the config rather than declare their own and assert agreement.
+Asserting is a bridge, not the destination — it catches drift but still leaves
+two definitions.
+
+**Status:** fixed, guarded, and the affected decisions re-checked. D-09's status
+line in particular should read "declared in config.yaml, which now loads" rather
+than "IMPLEMENTED".
+
+---
 
 ### C-05 · Reclassifying `silence_ratio` from "leak" to "partly genuine" — a judgement, not a measurement
 

@@ -16,6 +16,15 @@ acoustic:
   clip_seconds: 3.0
   backbones: [yamnet, birdnet]      # R3 ablation runs each alone + both
 
+  # Input requirements per backbone. yamnet and birdnet both take the D-01
+  # contract directly; perch_v2 does not, and that costs a second cache.
+  backbone_inputs:
+    yamnet:    {sample_rate: 16000, clip_seconds: 3.0, dim: 1024, licence: Apache-2.0}
+    birdnet:   {sample_rate: 48000, clip_seconds: 3.0, dim: 1024, licence: CC-BY-NC-SA-4.0}
+    perch_v2:  {sample_rate: 32000, clip_seconds: 5.0, dim: 1536, licence: Apache-2.0}
+    # clip_seconds null = the model accepts variable-length input
+    beats_bio: {sample_rate: 16000, clip_seconds: null, dim: 768, licence: CC-BY-NC-SA-4.0}
+
   # Multi-LABEL, not multi-class: every clip gets an independent 0-1 score per
   # class, so several can be true at once (a gunshot over wind over birdsong).
   # See ACOUSTIC_NOTES.md F-06/D-07 — softmax would force these to sum to 1,
@@ -122,6 +131,21 @@ acoustic:
       # F-04) -- that expected gap IS the result. See ACOUSTIC_NOTES.md D-20.
       - {name: raw_spectrogram_baseline, backbones: [],       fusion: none}
 
+      # Bioacoustic backbones newer than BirdNET, added as MEASURED arms rather
+      # than assumed improvements (D-25). Each has a constraint the frozen
+      # YAMNet/BirdNET pair does not:
+      #
+      #   perch_v2   Apache-2.0, 1536-d, but wants 32 kHz / 5.0 s input, which
+      #              conflicts with the D-01 contract (16 kHz / 3.0 s) and so
+      #              needs its own cache.
+      #   beats_bio  16 kHz native so it fits the existing cache, but the
+      #              licence is CC-BY-NC-SA-4.0 -- non-commercial AND
+      #              share-alike. See D-25 before relying on it.
+      - {name: perch_only,    backbones: [perch_v2],            fusion: none}
+      - {name: beats_only,    backbones: [beats_bio],           fusion: none}
+      - {name: perch_birdnet, backbones: [perch_v2, birdnet],   fusion: early}
+      - {name: yamnet_perch,  backbones: [yamnet, perch_v2],    fusion: early}
+
     # Protocol guards against selecting on the test set.
     seeds: [0, 1, 2, 3, 4]        # report mean +/- sd; differences inside seed
                                   # variance are NOT a winner, report as "no
@@ -193,7 +217,7 @@ cost:
     balanced:                { miss: 1,  false_alarm: 1 }
     conservation_sensitive:   { miss: 5,  false_alarm: 1 }
     critical_species:         { miss: 10, false_alarm: 1 }
-    operationally_constrained:{ miss: 3,  false_alarm: 2 }
+    operationally_constrained: { miss: 3,  false_alarm: 2 }
 
 decay:
   # RESEARCH CHOICE — lambda tuned on held-out scenario data
