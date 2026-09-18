@@ -1,0 +1,178 @@
+# Notebook 02 → 03 hand-off
+
+**Purpose.** Everything notebook 03 needs from notebook 02, in one place. Read
+this instead of re-opening the notebook. Figures are taken from the executed
+outputs, not retyped from memory.
+
+**Status:** complete and verified. 68 cells, zero errors, nothing unexecuted,
+leakage assertions passing. Last verified 2026-09-19, commit `3dfc389`.
+
+---
+
+## 1. What notebook 02 was for
+
+Notebook 01 measured three ways a model could score well **without listening**:
+
+| Probe | Result | Meaning |
+|---|---:|---|
+| chance (majority class) | 33.8% | the floor |
+| bandwidth only | 35.2% | no shortcut |
+| **loudness only** | **43.4%** | partial shortcut |
+| **duration only** | **56.4%** | the largest confound |
+| rig-only baseline | **86.9%** | knowing the *recorder* alone |
+
+Notebook 02 applied the remedies and re-ran the identical probes. **The point
+was never preparation for its own sake — it was to make those numbers fall.**
+
+---
+
+## 2. Did the remedies work? Measured, chance = 22.3%
+
+| Feature family | Lift | Verdict |
+|---|---:|---|
+| **LEVEL** (`rms`, `dbfs`) | **−0.3%** | **CLOSED** — D-16 |
+| **duration** | **CONSTANT** | **removed by construction** — D-01 |
+| **DC offset** | **+0.3%** | **CLOSED** |
+| SHAPE (`crest`, `peak`) | +13.6% | genuine acoustic content |
+| sparsity (`silence_ratio`) | +10.7% | **mixed** — see §6 |
+| codec (`spectral_flatness`) | **+9.1%** | **NOT closed** — see §6 |
+
+**Proof the contract is applied, not merely written:**
+
+```
+rms      = 0.0500 ± 0.0000   in every one of 7 classes
+duration = 3.0    ± 0.0      in every one of 7 classes
+```
+
+Zero variance beats a reduced number: those features were not weakened, they
+**cannot carry information at all**.
+
+**Rig baseline: 86.9% → 83.7%** on the balanced sample, below where notebook 01
+started.
+
+---
+
+## 3. The prepared corpus
+
+```
+outputs/prep/cache/*.npy      11,220 clips · 48,000 float32 each · ~2.2 GB
+```
+
+Every clip has passed the full contract:
+
+```
+decode → 16 kHz → mono → remove DC → window to exactly 3.0 s
+       → normalise to RMS 0.05 → 48,000 samples
+```
+
+### Class composition, and why every class matters
+
+| Class | Files | Rigs | Verdict | D-13 runnable |
+|---|---:|---:|---|---|
+| `ambience` | 36,993 | **7** | normal | yes |
+| `human_voice` | 29,468 | 4 | threat | yes |
+| `gunshot` | 12,323 | 5 | threat | yes |
+| `animal_normal` | 11,409 | 4 | normal | yes |
+| `chainsaw` | **618** | 3 | threat | yes |
+| `vehicle` | **314** | 2 | threat | yes |
+| `animal_distress` | **292** | 2 | threat_evidence | yes |
+
+**All seven support leave-one-source-out.** Three of them could not this
+morning — `chainsaw`, `vehicle` and `animal_distress` each had one rig.
+
+### Balanced sample actually used
+
+```
+11,224 clips · cap 2,500 per class · imbalance 126.7:1 → 8.6:1
+```
+
+Every clip of every thin class is kept (`vehicle`, `chainsaw`,
+`animal_distress` all at 100%); only surplus is trimmed from the large classes.
+The draw round-robins across rigs, so `katsis_background`'s 28,195 Belize files
+cannot crowd out Tsavo (D-23).
+
+---
+
+## 4. Splits — read this before training
+
+| Split | Purpose |
+|---|---|
+| `train` | training only |
+| `calib` | **never trained on.** Chronological holdout for calibration (D-05) |
+| `test` | touched **once**, at the end |
+| `test_crossdomain` | **547 Vietnamese clips** — separate cross-region evaluation |
+
+**Three rules enforced by assertion, not by discipline:**
+
+1. **Split by RECORDING, globally.** 9,707 recordings, none straddling. Windows
+   cut from one file share a microphone and a session, and one file can carry
+   two labels (D-21), so a per-row or per-class split leaks.
+2. **Band-limited audio is train-only** (D-03). 8 kHz sources must not inflate
+   a reported test number.
+3. **`test_crossdomain` is never trained on and never pooled into `test`**
+   (D-15, D-24). Report it separately — that *is* the R1 cross-region result.
+
+> The run **fails loudly** if any of these break. That is deliberate: a warning
+> in a 68-cell notebook scrolls past, and an earlier version silently put 547
+> clips of 8 kHz Vietnamese audio into the reported test split.
+
+---
+
+## 5. What notebook 03 must do
+
+| | Source |
+|---|---|
+| Read the cache, not the raw audio | `outputs/prep/cache/` |
+| **Apply `random_gain` per epoch** | D-16, deliberately *not* baked into the cache |
+| **Apply `band_limit` per epoch** | D-02, recommended not required |
+| **Apply codec augmentation per epoch** | the remedy for the +9.1% leak (§6) |
+| Sigmoid head, 7 independent outputs | D-07 — several classes can be true at once |
+| Frozen backbones, embeddings cached once | D-11, D-12 |
+| Report per-class, never pooled | thin classes would be hidden by an average |
+| Report `test_crossdomain` separately | D-15 |
+
+**Augmentations belong in the training loader, not the cache.** Baked in, each
+clip gets one fixed gain forever and the model learns *"this clip is quiet"*;
+applied per epoch, it learns *"level carries no information"*. The cache holds
+clean canonical audio by design.
+
+### Ablation
+
+`config.yaml` declares **15 arms**. The file now parses — it never did before
+2026-09-18 (C-06), so every decision recorded as "declared in config.yaml" was
+text nothing could read.
+
+The deployed system still uses **one or two** backbones. The ablation is a
+bake-off to *choose*, not a stack to run together. Frozen backbones mean
+embeddings compute once and cache, so 15 arms cost little more than three.
+
+**`clap` and `panns_cnn14` input specs in `config.yaml` are UNVERIFIED** —
+documented defaults, not confirmed by loading weights. Check before use.
+
+---
+
+## 6. Limitations to state in the thesis
+
+| Limitation | Detail |
+|---|---|
+| **Codec leak +9.1%** | Re-encoding cannot remove artefacts already baked in — it adds a layer. Format correlates with source. **Remedy: codec augmentation during training**, and declare it. |
+| **`silence_ratio` is mixed** | +10.7% overall, **+5.5% survives on never-padded clips**. Genuine temporal sparsity, but **77.5% of padded clips are `gunshot`**, so part is artefact. Quote +5.5% as the genuine component. |
+| **Tsavo ambience: 4.12 h** | Against a stated 20–50 h minimum (~20%). GBIF holds 11.7 h *including* the calls, so the ceiling is arithmetic. **Scope the claim to *Kenyan* ambience**, Tsavo subset identified. |
+| **`vehicle` is distant traffic** | 234 of 314 clips are field ambience *containing* distant engines. The model may favour distant vehicles over close ones — the opposite of the operational need. |
+| **`chainsaw` is 618 clips** | Three rigs now, but one is 3 Freesound files and one of those is a *toy* chainsaw. |
+| **`animal_distress` is one species, one site** | ~85 Amboseli elephant calls plus 207 Xeno-Canto bird alarms — acoustically very different phenomena under one label. |
+| **Snaring is silent** | Major Tsavo method, no acoustic signature. Caught only indirectly via `vehicle` / `human_voice`. |
+| **`mtime` is a proxy for capture time** | D-05's chronological split uses file modification time; most sources carry no real timestamp. |
+
+---
+
+## 7. Where the detail lives
+
+| What | Where |
+|---|---|
+| All findings and decisions (61 entries) | `notebooks/ACOUSTIC_NOTES.md` |
+| Notebook 01's figures | `notebooks/NOTEBOOK_01_HANDOFF.md` |
+| Per-class data sources | `notebooks/DATASET_INVENTORY.md` |
+| Classes, threat map, 15 ablation arms | `config.yaml` |
+| Prepared audio | `outputs/prep/cache/` |
+| Notebook 01's machine-readable results | `outputs/eda/acoustic_eda_findings.json` |

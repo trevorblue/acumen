@@ -5,6 +5,23 @@ in one place. Read this instead of re-opening `01_acoustic_eda.ipynb` (2 MB,
 48 cells). Machine-readable equivalent:
 `outputs/eda/acoustic_eda_findings.json`.
 
+> **Superseded in part.** This file describes the corpus as it stood when
+> notebook 01 finished. Notebook 02 has since resolved Vietnam, mined ambience,
+> expanded the Rodopi events and exploded the multi-label rows. For the current
+> figures see **`NOTEBOOK_02_HANDOFF.md`**; the table below marks what moved.
+>
+> | | at notebook 01 | now |
+> |---|---:|---:|
+> | `chainsaw` | 80 files, 1 rig | **618 files, 3 rigs** |
+> | `vehicle` | 80 files, 1 rig | **314 files, 2 rigs** |
+> | `animal_distress` | recorded as 0 | **292 files, 2 rigs** |
+> | `ambience` | 3 rigs | **7 rigs** |
+> | `human_voice` | 4,703 | **29,468** |
+> | rig baseline | 86.9% | **83.7%** (balanced) |
+> | Vietnam | 4,365 unusable | **87 clean, isolated** |
+> | Tsavo ambience | none mined | **4.12 h** |
+> | classes supporting D-13 | 4 of 7 | **7 of 7** |
+
 **Status of notebook 01:** complete and verified. 27 code cells, execution
 counts 1→27 sequential, zero errors, zero unexecuted cells. Last verified
 2026-09-16, commit `9e02ba4`.

@@ -9,6 +9,16 @@ be verified (Kaggle and MDPI block automated fetching), it says so.
 
 ---
 
+> **ACQUIRED 2026-09-17.** Zenodo 5824433 was downloaded, checksum-verified,
+> and is in the corpus. Measured yield: **8 unique recordings, 7.92 h span,
+> 535 chainsaw events (18.1 min) and 7.61 h of non-event audio.** The published
+> dataset contained a duplicate (`RP3` ≡ `RP6`), caught by checksum. `chainsaw`
+> went from 80 files on one rig to **618 on three**, which is what makes D-13
+> runnable for it.
+>
+> **FSC22 remains deferred**, as recommended below — dedup now exists (D-04),
+> so it could be revisited, but its licence is still unverified.
+
 ## Tier 1 — take these
 
 ### 1. Chainsaw events in environmental recordings *(Zenodo 5824433)*

@@ -1918,6 +1918,111 @@ structural reason, documented rather than retried.
 
 ---
 
+### F-32 · The crossfade was blunting the feature it protects, and splits leaked across labels
+
+*2026-09-19* — the last two fixable failures, plus the bug found chasing them
+
+---
+
+**1. A 10 ms crossfade on a 1 ms event.**
+
+F-18's padding remedy mixes short clips into real ambience, and a crossfade was
+added to remove the click at the splice. The ramp was **10 ms**.
+
+**A gunshot reaches peak in roughly 1 ms.** That attack transient is its single
+most identifying feature — it is what separates a gunshot from a car door or a
+branch snapping. A 10 ms ramp is **ten times longer than the thing it was
+smoothing away**.
+
+Worse, only clips shorter than 3.0 s are padded, and **77.5% of those are
+`gunshot`** — almost all from `kaggle_firearms58`'s 1,450 half-second clips. So
+the fade would have blunted *one gunshot source* while leaving
+`katsis_gunshot`, `nieves_acaron` and `kaggle_gunshot_general` sharp.
+
+**That is a new confound traded for an old one**, and a worse trade: the
+original padding artefact was detectable but harmless to the signal, while this
+would have damaged the signal itself.
+
+**Fixed: 2 ms.** Long enough to remove the click, short enough to leave the
+attack intact.
+
+**The general point.** A remedy that touches only part of a class creates
+exactly the kind of source-identifiable difference the remedies exist to
+remove. **Before applying any transform, ask which rows it will actually
+touch** — if the answer is "one source", it is a confound generator, not a fix.
+
+---
+
+**2. Splits leaked because one file can carry two labels.**
+
+Splitting was per row and per class. Two separate things break that:
+
+- **D-08 mining and the Rodopi events cut several windows from one recording.**
+  Those windows share a microphone, a session and a background. They are not
+  independent samples, and D-04 cannot catch the leak because the audio
+  genuinely differs.
+- **D-21's multi-label explosion puts one file in two classes.** A Freesound
+  clip containing wind and a distant engine appears once as `ambience` and once
+  as `vehicle`. Splitting per class put **the same audio in train under one
+  label and test under the other**.
+
+The assertion added alongside the fix caught it immediately:
+
+```
+[FAIL] 9 recordings appear in more than one split
+```
+
+**Fixed by assigning one split per recording, globally**, before any class
+logic runs. Now: **9,707 recordings, none straddling.**
+
+> **A fix created this.** D-21 was correct — those clips genuinely are two
+> things — but making a row appear twice broke an assumption the splitter had
+> never had to state: *one path, one split*. Assumptions that were true by
+> accident fail silently when the data shape changes.
+
+---
+
+**3. A dropped line that took three runs to find.**
+
+Rewriting `assign_splits` for recording-level splitting removed the line that
+*creates* the timestamp column, while leaving the code that sorts by it:
+
+```
+AttributeError: 'DataFrameGroupBy' object has no attribute 'mtime'
+```
+
+It took three runs to see, because the failing output was being sent to
+`/dev/null` — **the same mistake this file has now recorded four times**
+(F-17, F-29, C-04, and here). The pattern is not carelessness about logging; it
+is that a hidden error looks exactly like a clean run until something else
+contradicts it.
+
+**The run that found it wrote the log to a file instead.** The error was
+obvious within seconds of actually reading it.
+
+---
+
+**Verified state after all three fixes**, chance 22.3%:
+
+| Family | Lift | Verdict |
+|---|---:|---|
+| LEVEL | −0.3% | CLOSED |
+| duration | CONSTANT | removed by construction |
+| DC offset | +0.3% | CLOSED |
+| SHAPE | +13.6% | genuine |
+| sparsity | +10.7% | mixed, +5.5% genuine |
+| codec | +9.1% | declared, structurally unfixable |
+
+```
+9,707 recordings, none straddling
+[PASS] no leakage detected
+0 errors, 0 unexecuted cells
+```
+
+**Status:** all fixed and verified. Notebook 02 complete.
+
+---
+
 
 ## Decisions
 

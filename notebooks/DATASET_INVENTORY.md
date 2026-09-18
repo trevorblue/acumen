@@ -1,6 +1,20 @@
 # Acoustic dataset inventory — what exists, what is missing
 
-*Audited 2026-09-16 against files actually on disk, not against earlier notes.*
+*Audited 2026-09-16 against files actually on disk. **Updated 2026-09-19**
+after notebook 02 resolved four of the gaps below.*
+
+> **RESOLVED 2026-09-19 — read this before the sections that follow.**
+>
+> | Gap as recorded below | Resolution |
+> |---|---|
+> | `chainsaw` 83 files, one source | **618 files across 3 rigs.** Rodopi's 535 onsets expanded into windows (D-22) |
+> | `vehicle` 80 files, one source | **314 files across 2 rigs.** The 234 freesound clips exploded into multi-label rows (D-21) |
+> | `animal_distress` needs extraction | **292 files.** 85 elephantvoices + 207 Xeno-Canto alarm calls |
+> | `ambience` not Tsavo | **4.12 h mined** from GBIF and Xeno-Canto quiet stretches (D-08). Still ~20% of the 20–50 h minimum |
+> | Vietnam 4,365 files, unusable | **87 clean gunshots + 642 noise isolated**, held out as `test_crossdomain` (D-15, D-24) |
+>
+> **Every class now supports leave-one-source-out.** Current figures:
+> `NOTEBOOK_02_HANDOFF.md`.
 
 The target system is 7 trained classes + 2 rule-based detectors
 (`config.yaml`, D-09). This maps each one to the data that feeds it.
