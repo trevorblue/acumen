@@ -1789,6 +1789,135 @@ identified, and the shortfall against the stated requirement declared.
 
 ---
 
+### F-31 · Full-scale preparation run — what worked, and the one remedy that did not
+
+*2026-09-18* — notebook 02 at full scale, 11,224 clips, all five outstanding
+remedies applied
+
+**Corpus after preparation:**
+
+| Class | Files | Rigs before | Rigs after | D-13 runnable |
+|---|---:|---:|---:|---|
+| `gunshot` | 12,323 | 4 | **5** | yes |
+| `ambience` | **36,974** | 3 | **7** | yes |
+| `human_voice` | 29,468 | 3 | 4 | yes |
+| `animal_normal` | 11,409 | 4 | 4 | yes |
+| `chainsaw` | 618 | 1 | 3 | yes |
+| `vehicle` | 314 | 1 | 2 | yes |
+| `animal_distress` | 292 | 2 | 2 | yes |
+
+**The rig baseline fell below its starting point.**
+
+```
+notebook 01, full corpus     86.9%
+full corpus now              86.0%
+BALANCED SAMPLE              83.7%   <- the figure to quote
+within train only            85.5%
+```
+
+**Probe state, 11,220 prepared clips, chance 22.3%:**
+
+| Family | Lift | Verdict |
+|---|---:|---|
+| LEVEL (`rms`, `dbfs`) | **+0.0%** | **CLOSED** |
+| duration | **CONSTANT** | **removed by construction** |
+| DC offset | **+0.3%** | **CLOSED** |
+| SHAPE (`crest`, `peak`) | +13.4% | genuine acoustic content |
+| sparsity (`silence_ratio`) | +10.2% | mixed; +5.5% survives on unpadded clips |
+| codec (`spectral_flatness`) | **+9.1%** | **NOT CLOSED — see below** |
+
+---
+
+**Vietnam resolved after sitting unused for the whole project (F-13, D-15).**
+
+```
+imagesvietnamunbalanced_clips/{train,valid,test}/gunshot/  =  87
+imagesvietnamunbalanced_clips/{train,valid,test}/noise/    = 642
+other subfolders (Belize-contaminated)                     = 3,636  EXCLUDED
+```
+
+**87 matches the count F-13 reached independently**, which is a useful check that
+the right folder was identified rather than a plausible-looking one.
+
+The **642 `noise` clips were never counted by anyone**. They are Vietnamese
+field background — not merely a second *rig* for `ambience` but a second
+**region**, which every other ambience source lacks.
+
+**D-08 mining scaled from 150 to 900 files per source:**
+
+| Source | Spans | Too short | Failed |
+|---|---:|---:|---:|
+| `gbif_tsavo_sounds` | 2,455 | 9 | 7 |
+| `xenocanto_kenya` | 2,490 | 7 | 1 |
+| **total** | **4,945** | | |
+
+**4.12 h**, up from 0.68 h. Still **~20% of the stated 20–50 h minimum**, and the
+ceiling remains arithmetic: GBIF holds 11.7 h including the calls.
+
+---
+
+**The codec remedy did not work, and the reason is structural.**
+
+A uniform MP3 round-trip was added so that every clip would carry identical
+encoder artefacts, on the same logic as D-01 resampling everything to 16 kHz.
+It demonstrably alters the signal — on synthetic input, spectral flatness moves
+from 0.563 to 0.120. But the leak did not move:
+
+```
+before the round-trip    +8.3%
+after the round-trip     +9.1%
+```
+
+**Re-encoding cannot remove artefacts that are already baked in.** A clip that
+arrived as a low-bitrate MP3 has already lost the information the encoder
+discarded; passing it through a second encoder *adds* a new layer on top rather
+than erasing the first. The original codec's fingerprint survives.
+
+**This is a real limit, not a tuning failure.** Options, none free:
+
+1. **Accept and declare it.** +9.1% is the smallest remaining leak. Report it
+   as a known confound and state that format correlates with source.
+2. **Degrade far harder** — re-encode at a low bitrate so the new artefacts
+   dominate the old. This damages the fine spectral detail `animal_normal` and
+   `animal_distress` depend on, and BirdNET exists precisely for that detail.
+3. **Codec augmentation instead** — randomly re-encode during training so the
+   model cannot rely on any one signature. Does not remove the leak from the
+   corpus, but stops the model exploiting it.
+
+**Recommended: option 3, with option 1 as the reported position.** Option 2
+trades a measured 9.1% confound for unmeasured damage to two classes.
+
+**The round-trip is currently left ON.** It is controlled by `APPLY_CODEC`, so
+the comparison can be run both ways before the thesis commits to a position.
+
+---
+
+**Three bugs, all of them ordering problems.**
+
+**1. `audioread` caches its backend scan at import time.** `ensure_ffmpeg()` ran
+in §4; `librosa` was imported in §1. By the time ffmpeg reached `PATH`,
+audioread had already concluded none existed — so **81 `.m4a` files failed**,
+every one of them in `animal_distress`, the thinnest class in the corpus.
+
+Moving the provisioning into setup took failures from **81 to 4**, and those
+four are `bad length`, not decode errors.
+
+**2. The codec round-trip introduced its own DC offset.** `remove_dc` ran
+*before* the encoder and only `normalise_rms` ran after — which scales without
+recentring. DC went from +0.8% back up to **+5.0%**. Adding `remove_dc` after
+the round-trip returned it to **+0.3%**.
+
+**3. Cached clips from an earlier run were silently reused.** The first
+full-scale run reported `cached: 0, skipped: 11,143`, so the probe numbers came
+from audio prepared under a *different* contract. Clearing the cache before a
+contract change is now mandatory, not optional — a cache keyed on path and
+window index cannot know the recipe changed.
+
+**Status:** four of five remedies verified. Codec remedy ineffective for a
+structural reason, documented rather than retried.
+
+---
+
 
 ## Decisions
 
@@ -2474,6 +2603,56 @@ paragraph rather than a second thesis.
 `compute_embeddings` code path for it is not yet implemented.
 
 ---
+### D-24 · Cross-domain clips get their own split, because D-03 and D-15 collide
+
+*2026-09-18* — raised by a leakage assertion failing, not by review
+
+**The conflict.** Two rules written weeks apart, each sound on its own:
+
+| Rule | Requires | Protects |
+|---|---|---|
+| **D-03** | band-limited (8 kHz) audio is **train-only** | the headline test metric is not earned on telephone-band audio the deployed sensor will never hear |
+| **D-15** | the Vietnamese clips are **test-only** | the cross-region experiment stays valid; training on them destroys the only question they answer |
+
+**Vietnam is 8 kHz *and* the cross-region corpus**, so both rules apply to the
+same 547 clips and demand opposite placements. The run stopped with:
+
+```
+[FAIL] D-03 VIOLATED: 547 band-limited clips outside train
+D-15: 547 test-only clips, all confined to the test split
+```
+
+**Neither rule is wrong.** They were written for different purposes and neither
+anticipated the other. Nothing in the prose would have surfaced this — the
+contradiction only exists once both are code acting on the same rows.
+
+**Resolution: a third split, `test_crossdomain`.**
+
+- never trained on → **D-15 satisfied**
+- never pooled into the reported test figure → **D-03 satisfied**
+- reported as its own cross-region evaluation, which is what R1 asks for anyway
+
+```
+split            calib  test  test_crossdomain  train
+gunshot            270   270                87   1869
+ambience           206   206               460   1618
+```
+
+**Why not simply overrule one.** Overruling D-03 would let 8 kHz Vietnamese
+audio into the headline number. Overruling D-15 would put the cross-region test
+corpus into training. Both are silent failures that would look like success.
+
+**The general lesson.** Two independently reasonable constraints can be jointly
+unsatisfiable, and the collision is invisible until they operate on shared data.
+**This is the argument for assertions over warnings**: a warning in a 67-cell
+notebook scrolls past, and 547 clips of the wrong audio would have entered the
+reported test metric with nobody the wiser.
+
+**Status:** implemented and asserted. `test_crossdomain` is excluded from
+ordinary split assignment and checked in §6.1.
+
+---
+
 
 ## Corrections
 
