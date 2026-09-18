@@ -24,6 +24,11 @@ acoustic:
     perch_v2:  {sample_rate: 32000, clip_seconds: 5.0, dim: 1536, licence: Apache-2.0}
     # clip_seconds null = the model accepts variable-length input
     beats_bio: {sample_rate: 16000, clip_seconds: null, dim: 768, licence: CC-BY-NC-SA-4.0}
+    # VERIFY dim and sample_rate against the model config before implementing.
+    # The model cards do not state them; these are the documented defaults and
+    # have NOT been confirmed by loading the weights.
+    clap:        {sample_rate: 48000, clip_seconds: 10.0, dim: 512,  licence: Apache-2.0}
+    panns_cnn14: {sample_rate: 32000, clip_seconds: null, dim: 2048, licence: Apache-2.0}
 
   # Multi-LABEL, not multi-class: every clip gets an independent 0-1 score per
   # class, so several can be true at once (a gunshot over wind over birdsong).
@@ -145,6 +150,16 @@ acoustic:
       - {name: beats_only,    backbones: [beats_bio],           fusion: none}
       - {name: perch_birdnet, backbones: [perch_v2, birdnet],   fusion: early}
       - {name: yamnet_perch,  backbones: [yamnet, perch_v2],    fusion: early}
+
+      # CLAP and PANNs (D-26). CLAP earns its place for a reason unrelated to
+      # its mAP: it classifies from TEXT prompts with no training examples at
+      # all, which is exactly what `chainsaw` (618 clips) and `vehicle` (314)
+      # are short of. PANNs is the honest middle -- a CNN, so edge-plausible
+      # in a way the transformers are not, and a realistic YAMNet replacement.
+      - {name: clap_zeroshot, backbones: [clap],              fusion: none}
+      - {name: panns_only,    backbones: [panns_cnn14],       fusion: none}
+      - {name: yamnet_clap,   backbones: [yamnet, clap],      fusion: early}
+      - {name: panns_birdnet, backbones: [panns_cnn14, birdnet], fusion: early}
 
     # Protocol guards against selecting on the test set.
     seeds: [0, 1, 2, 3, 4]        # report mean +/- sd; differences inside seed

@@ -2732,6 +2732,88 @@ cache for Perch and the `avex` package for BEATs-bio.
 
 ---
 
+### D-26 · Add CLAP and PANNs — one for the thin classes, one as an honest middle
+
+*2026-09-19* — extends D-25 after checking the AudioSet leaderboard
+
+**Context that reframes the backbone question.** Current AudioSet standings:
+
+| Model | mAP | Note |
+|---|---:|---|
+| SSLAM | 0.502 | 2025, self-supervised |
+| EAT / A-JEPA | 0.486 | |
+| AST | 0.485 | |
+| BEATs | 0.480 | |
+| CLAP | 0.463 | audio-**text** |
+| PANNs CNN14 | 0.431 | CNN |
+| **YAMNet** | **~0.306** | not in the top ten |
+
+**YAMNet is roughly 40% behind the leader.** That looks damning and mostly is
+not, for a reason already written into `config.yaml`: *"on a battery-powered
+AudioMoth a 1% accuracy gain at 2x energy may be the wrong engineering
+choice."* YAMNet is MobileNet-sized; SSLAM is a large transformer. The
+deployment target is a sensor on batteries in bush.
+
+**The leaderboard also measures a different task.** 0.502 mAP over AudioSet's
+527 classes with abundant data says little about seven classes where two have
+under 700 clips.
+
+---
+
+**1. CLAP — added for a reason unrelated to its rank.**
+
+CLAP maps audio and *text* into one space, so it classifies from a written
+prompt with **no training examples**:
+
+```
+"the sound of a chainsaw cutting a tree"
+"a vehicle engine idling in the distance"
+```
+
+`chainsaw` has 618 clips and `vehicle` 314 — the two thinnest trained classes.
+**CLAP needs none.** It is the only candidate whose strength lines up exactly
+with where this corpus is weakest.
+
+It is also already in the plan: **O16 lists CLAP zero-shot detection** as
+optional Phase 9 work. The leaderboard places it mid-table among supervised
+models while needing no labels, which argues for promoting it.
+
+`laion/clap-htsat-unfused` is **Apache-2.0** and runs through a one-line
+`transformers` pipeline, so the integration cost is low.
+
+**2. PANNs CNN14 — the realistic YAMNet replacement.**
+
+0.431 mAP against YAMNet's ~0.306, mature, installable via `panns_inference`,
+and **a CNN rather than a transformer** — which keeps it plausible for edge
+deployment in a way SSLAM and EAT are not. If the ablation shows it beats
+YAMNet at acceptable latency, it is a drop-in improvement.
+
+**3. Not pursued: SSLAM, EAT, A-JEPA, BAT.**
+
+Highest scores, but research-grade code with awkward or gated weights, large
+transformers ill-suited to a battery sensor, and tuned for a task whose shape
+does not match this one. Chasing the top of a leaderboard measured on a
+different problem is not the same as improving this system.
+
+---
+
+**What this does and does not change.**
+
+The deployed system still uses **one or two** backbones. The ablation is a
+bake-off to *choose*, not a stack to run together — frozen backbones mean
+embeddings are computed once and cached, so fifteen arms cost little more than
+three (D-12).
+
+**Unverified and flagged as such.** The `clap` and `panns_cnn14` entries in
+`backbone_inputs` carry documented defaults for sample rate and embedding
+dimension, **not** values confirmed by loading the weights. They must be
+checked at implementation; recording a guess as though it were measured is the
+pattern C-04 and C-06 both came from.
+
+**Status:** declared in `config.yaml`, 15 arms total. Not implemented.
+
+---
+
 
 ## Corrections
 
