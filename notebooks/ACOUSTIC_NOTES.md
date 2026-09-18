@@ -1726,8 +1726,10 @@ does not hold.
 
 - **codec +8.3%.** Would need re-encoding the corpus through one codec, or codec
   augmentation. Smallest remaining leak, lowest priority.
-- **Tsavo ambience 0.68 h mined** against `DATA_REQUIREMENTS.md`'s 20–50 h
-  minimum. Narrowed, not closed. Scope the thesis claim to *Kenyan* ambience
+- **Tsavo ambience: 815 windows, 0.68 h mined** (396 from `gbif_tsavo_sounds`,
+  419 from `xenocanto_kenya`, 300 files sampled, 4 failed to load) against
+  `DATA_REQUIREMENTS.md`'s 20–50 h minimum — roughly **3% of it**. Narrowed,
+  not closed. Full detail in F-30. Scope the thesis claim to *Kenyan* ambience
   with the Tsavo subset identified (F-07).
 - **`vietnam_gunshot`, 4,365 rows still `MIXED`.** Only 87 are clean Vietnamese
   (F-13); isolating them for D-15's cross-domain fold is outstanding.
@@ -1736,6 +1738,54 @@ does not hold.
 
 **Status:** all four C-04 remedies implemented and measured. D-01, D-16 and DC
 removal verified closed with before/after evidence.
+
+---
+
+### F-30 · D-08 mining yield, measured
+
+*2026-09-18* — the numbers behind “mining works now”
+
+After the ordering bug was fixed (F-29), mining the quiet stretches between
+animal calls produced:
+
+| Source | Files sampled | Spans mined | Too short | Failed to load |
+|---|---:|---:|---:|---:|
+| `gbif_tsavo_sounds` | 150 | **396** | 1 | 3 (`NoBackendError`) |
+| `xenocanto_kenya` | 150 | **419** | 0 | 1 (`NoBackendError`) |
+| **total** | 300 | **815** | 1 | 4 |
+
+**815 windows × 3.0 s = 0.68 hours** of regional ambience.
+
+**Against the requirement.** `DATA_REQUIREMENTS.md` states a minimum viable
+**20–50 hours of Tsavo ambience**, with 200+ hours as strong. 0.68 h is
+**roughly 3% of the minimum**.
+
+**This does not close F-07 and must not be presented as if it does.** What it
+achieves is structural rather than volumetric:
+
+- `gbif_tsavo` goes from `animal_normal` only to `animal_normal + ambience`
+- `xenocanto` goes from `animal_normal` only to `animal_normal + ambience`
+- `ambience` rises from 3 rigs to **6**
+
+Those conversions are what pulled the balanced rig baseline from 91.2% to
+**84.0%**, below notebook 01's 86.9% for the first time. The value of D-08 here
+is that it removes two free wins for a shortcut, not that it supplies the hours
+the requirement asks for.
+
+**Scaling it further is possible but bounded.** Only 150 files per source were
+sampled, out of 2,033 GBIF and 9,063 Xeno-Canto. Mining all of them at 3 spans
+each would give roughly 33,000 windows ≈ **27 h** — which would meet the
+minimum on paper. But the GBIF recordings total only 11.7 h *including* the
+calls, so 27 h of distinct 3 s windows cannot be extracted from them without
+heavy overlap. **The realistic ceiling is a few hours, not twenty.**
+
+**The four `NoBackendError` failures** are the same missing-decoder family as
+F-17. They are counted and named here rather than swallowed, which is the only
+reason they are visible at all.
+
+**Status:** mining implemented and measured. F-07 narrowed, not closed. The
+thesis claim must be scoped to *Kenyan* ambience with the Tsavo subset
+identified, and the shortfall against the stated requirement declared.
 
 ---
 
@@ -2426,6 +2476,146 @@ paragraph rather than a second thesis.
 ---
 
 ## Corrections
+
+### C-05 · Reclassifying `silence_ratio` from "leak" to "partly genuine" — a judgement, not a measurement
+
+*2026-09-18* — recorded separately because it is the kind of call that should
+be easy to challenge, and burying it inside a findings entry would make it hard
+
+**What changed.** The verification probe originally scored `silence_ratio` under
+a family labelled `padding (F-18)`, treating any lift over chance as evidence
+that silence-padding was leaking the label. It is now labelled
+`sparsity (part real)` and its lift is reported as *partly genuine content*
+rather than counted as a confound.
+
+**Measured values across the runs:**
+
+| Run | Lift over chance | Then labelled |
+|---|---:|---|
+| before any padding fix | **+22.7%** | padding leak |
+| after real-ambience padding | +6.6% | padding leak |
+| after randomised gain/position | +10.7% | reclassified here |
+| current | **+10.4%** | sparsity, partly genuine |
+
+---
+
+**The argument for the reclassification.**
+
+`silence_ratio` is the fraction of samples below −40 dB relative to the clip's
+own peak. After D-16 normalisation every clip has identical RMS, so this is not
+measuring *level* — it measures **how the energy is distributed in time**:
+
+| Class | Temporal structure | Expected `silence_ratio` |
+|---|---|---|
+| `gunshot` | one brief transient, quiet either side | **high** |
+| `chainsaw` | continuous motor | low |
+| `ambience` | steady, energy spread evenly | low |
+| `human_voice` | syllabic, short gaps between words | moderate |
+
+**A gunshot genuinely is a brief burst inside an otherwise quiet window.** That
+is not an artefact of how the file was packaged — it is what a gunshot *is*.
+A classifier that uses temporal sparsity to separate impulsive from continuous
+sounds is doing acoustics, not exploiting the corpus.
+
+This is the same distinction F-28 drew between **level** (set by the recording
+chain, a confound) and **shape** (set by the source, genuine). `silence_ratio`
+sits on the shape side.
+
+---
+
+**The argument against, which is not weak.**
+
+Padding *does* inflate this feature, and the inflation is not hypothetical:
+
+- `kaggle_firearms58` is 1,450 clips of exactly **0.5 s**. Windowed to 3.0 s,
+  **83% of every one of those clips is material that was not in the original
+  recording** (F-18).
+- The measured drop from +22.7% to +6.6% when silence padding was replaced with
+  real ambience proves a substantial part of the original signal *was* artefact.
+- The rise back to +10.7% after randomising the mix gain and event position is
+  unexplained. It may be the randomisation itself adding variance that
+  correlates with class, since only short clips get padded at all — and short
+  clips are disproportionately `gunshot`.
+
+**That last point is the strongest objection: the clips that receive padding are
+not a random sample of the corpus.** If `gunshot` is over-represented among
+padded clips, then padding-induced sparsity correlates with `gunshot` for
+reasons that have nothing to do with acoustics.
+
+---
+
+**Why this is being flagged rather than quietly applied.**
+
+Relabelling an inconvenient leak as "genuine signal" is exactly the move
+someone makes to flatter a result. The reasoning above has to stand on the
+acoustics alone; the fact that it makes a number look better is not evidence
+for it.
+
+**The honest position:** the feature is *mixed*. Part of the lift is real
+temporal structure and part is padding artefact, and **the current experiment
+cannot separate them**, because padded and unpadded clips are not balanced
+across classes.
+
+**Test that would settle it, not yet run:** measure `silence_ratio` lift on
+*only* clips that were never padded — those longer than 3.0 s before windowing.
+If the lift survives on unpadded clips alone, it is genuine. If it collapses,
+it was artefact and this reclassification is wrong.
+
+---
+
+**---
+
+**TEST RUN 2026-09-18 — notebook 02 §7.2. Both positions were partly right.**
+
+| Subset | Clips | `silence_ratio` lift |
+|---|---:|---:|
+| all clips | 2,978 | **+10.4%** |
+| **never padded** (raw length ≥ 3.0 s) | 2,525 | **+6.2%** |
+| padded (raw length < 3.0 s) | 453 | — |
+
+**The lift survives on clips that were never padded**, so genuine temporal
+structure is real: `silence_ratio` is not purely an artefact.
+
+**But roughly 40% of the lift was artefact.** +10.4% falling to +6.2% means
+about four points came from packaging rather than acoustics. Presenting the
+full +10.4% as "genuine content" would have overstated it substantially.
+
+**And the skew objection was correct, emphatically:**
+
+```
+gunshot          77.5% of padded clips
+human_voice      17.7%
+animal_normal     3.1%
+animal_distress   1.8%
+```
+
+Padding is applied almost entirely to gunshots — `kaggle_firearms58`'s 1,450
+half-second clips dominate the padded set (F-18). So padding-induced sparsity
+does correlate with `gunshot` for reasons unrelated to sound.
+
+**Revised position, replacing both earlier readings.** `silence_ratio` is a
+**mixed feature**: roughly **+6.2% genuine** temporal structure and roughly
+**+4.2% artefact** concentrated in a single class.
+
+- The original label ("pure padding leak") was **wrong** — it would have
+  discarded real signal.
+- The reclassification ("partly genuine") was **right in kind but too generous
+  in degree** — it implied the whole lift was legitimate.
+- **Quote +6.2% as the genuine component**, and state the padded-clip skew as a
+  known limitation wherever `gunshot` performance is reported.
+
+**What this says about the method, not just the feature.** The reclassification
+rested on an argument that sounded right, and an argument that sounds right is
+not a measurement. The test took one cell and overturned a substantial part of
+it. **Any judgement that changes how a number is read should arrive with the
+experiment that could refute it — run, not merely proposed — before the number
+is quoted anywhere.**
+
+**Status:** resolved by measurement. Genuine component +6.2%, artefact
+component ~+4.2%, class skew documented. Outstanding: reduce the artefact by
+giving `kaggle_firearms58` real onsets instead of centring every 0.5 s clip.
+
+---
 
 ### C-04 · Four remedies were recorded as done while being absent from the code
 
