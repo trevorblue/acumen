@@ -75,11 +75,21 @@ guards against it structurally (the `label_source` field, described below).
 }
 ```
 
-`source` (on acoustic records), `label_source` (on spatial records), and
+`rig` (on acoustic records), `label_source` (on spatial records), and
 `evidence_is_real` (on the alert object) are **non-negotiable fields**. They
 are what keeps real and simulated evidence traceable end to end and are the
 mechanical enforcement of the project's central honesty rule. No module may
 drop them; see [`CONTRIBUTING.md`](../CONTRIBUTING.md).
+
+> **`rig` replaced `source` on 2026-09-19, and the difference is not cosmetic.**
+> `source` meant the dataset folder, and folder predicts class *perfectly* —
+> a 100% baseline that is a tautology, since `H(Y|folder) = 0` by construction.
+> A **rig** is one physical recording setup, so folders sharing a recorder
+> collapse into one (`katsis_gunshot` + `katsis_background` → `katsis_audiomoth`).
+> That collapse is what turns a meaningless 100% into an honest **86.9%**, and
+> it is why leave-one-source-out (D-13) groups by rig. The field that was
+> described here as "the anti-shortcut tag" *was the shortcut*.
+> See `notebooks/ACOUSTIC_NOTES.md` F-02.
 
 ## Build-order rules
 
@@ -87,8 +97,8 @@ drop them; see [`CONTRIBUTING.md`](../CONTRIBUTING.md).
    phase table in [`ROADMAP.md`](ROADMAP.md)).
 2. The alert object schema above is fixed early and never broken — later
    phases only add fields.
-3. `source` / `label_source` are added at ingestion and preserved by every
-   downstream module.
+3. `rig` / `label_source` are added at ingestion and preserved by every
+   downstream module. (`rig`, not `source` — see the note above.)
 4. Positives and negatives in `spatial/simulate.py` are drawn the **same
    way**, differing only by the label.
 5. Acoustic sources are de-duplicated **before** train/calib/test splitting.

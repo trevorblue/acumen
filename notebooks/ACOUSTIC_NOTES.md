@@ -3006,6 +3006,78 @@ design, and it should not be buried inside a comparison between two of them.
 
 ## Corrections
 
+### C-09 · Two notebooks numbered 02, teaching two incompatible contracts
+
+*2026-09-19* — spotted by the user, not by the audit script
+
+---
+
+```
+notebooks/02_acoustic_preparation.ipynb   209 KB   68 cells run, 0 errors
+notebooks/02_ingest_prototype.ipynb        21 KB   0 of 11 code cells ever run
+```
+
+The audit script compared *figures across documents*. It never asked whether
+two files claimed the same position in the pipeline. **The user opened the
+folder and saw it immediately.**
+
+`02_ingest_prototype.ipynb` is the 2026-09-14 design sketch, superseded by
+`02_acoustic_preparation.ipynb`. It was never executed. It is also still the
+contract that `acoustic/ingest.py`, `docs/ARCHITECTURE.md` and the
+knowledge-capture doc all described — so **the never-run notebook was the one
+the rest of the project agreed with.**
+
+---
+
+**The schema conflict, and why one field matters far more than the others:**
+
+| Prototype (never run) | Notebook 02 (ran) | Verdict |
+|---|---|---|
+| `true_label` | `cls` | naming |
+| `audio_path` | `path` / `clip_path` | naming |
+| `timestamp` | *dropped* | mtime orders D-05's hold-out, then goes — it describes the download, not the recording |
+| 3 splits | **4** (`+ test_crossdomain`) | D-24, resolving the D-03/D-15 collision |
+| 6 classes | **7** | D-09 splits `animal_distress` from `animal_normal` |
+| **`source`** | **`rig`** | **not a rename — see below** |
+
+**`source` was the bug, described as the fix.** Three files called it *"the
+anti-shortcut tag"*. It meant the dataset folder, and the prototype's own
+cell 17 computed `source_only_baseline_accuracy` from it:
+
+```
+folder-level baseline : 100.0%     <- H(Y|folder) = 0, a tautology
+RIG-level baseline    :  86.9%     <- the honest number
+```
+
+A **rig** is one physical recording setup, so `katsis_gunshot` and
+`katsis_background` collapse into one `katsis_audiomoth`. That collapse is the
+entire distance between a meaningless 100% and a number worth reporting, and
+it is why `katsis_background` is valuable as *same-rig negatives* rather than
+as generic ambience (F-02). Leave-one-source-out (D-13) has always grouped by
+rig; only the documentation still said `source`.
+
+> **A field named for its purpose is not a field that serves it.** `source`
+> was introduced *specifically* to prevent shortcut learning, and was itself
+> the most perfect shortcut in the corpus. The name asserted the property.
+> Nothing measured it until F-02 did.
+
+---
+
+**Fixed in the three places that carried the old contract:**
+
+| File | Change |
+|---|---|
+| `acoustic/ingest.py` | docstring rewritten to the real manifest schema; `load_dataset(dataset_dir, rig)`; the four-split and global-recording-split rules stated |
+| `docs/ARCHITECTURE.md` | build rule 3 now names `rig`; the non-negotiable-fields note explains why, rather than renaming silently |
+| `ACUMEN_Complete_Knowledge_Capture_v2.md` §27.3 | superseded banner with the four changes; original block kept as history |
+
+**Still open: what happens to `02_ingest_prototype.ipynb`.** It is dead code
+that occupies a live filename. Its `MAX_PER_SOURCE` capping, its promotion
+checklist and its persist step are all either done or superseded. Left in
+place it is a trap — the obvious file to open when told "run notebook 02".
+
+---
+
 ### C-08 · Notebook 02 prepared 11,220 clips and never wrote down what they were
 
 *2026-09-19* — the most expensive defect found in the project, and it was
@@ -3063,6 +3135,24 @@ check has to run somewhere the variable does not exist.
 > does not exist yet, so nothing had ever tried to consume the output.
 
 ---
+
+**The superseded prototype had the step.** `02_ingest_prototype.ipynb`,
+written 2026-09-14 and never run, ends with:
+
+```
+## 6. Persist the prototype manifest
+split_df[cols].to_csv(out / "ingest_prototype_manifest.csv", index=False)
+```
+
+**The design knew. The rewrite lost it.** `02_acoustic_preparation.ipynb`
+replaced that notebook with something far better in every other respect --
+real windowing, real dedup, real onset handling, four splits instead of three
+-- and dropped the one cell that made any of it reachable. The prototype was
+never run, so its persist step never produced anything; the production
+notebook ran four times and produced everything except the index.
+
+That is worse than a step nobody thought of. It is a step that was thought of,
+implemented, and then lost in a rewrite that improved everything around it.
 
 **The fourth instance of one pattern.** F-17 (errors swallowed by
 `except: continue`), C-04 (remedies recorded as done, absent from code), C-06

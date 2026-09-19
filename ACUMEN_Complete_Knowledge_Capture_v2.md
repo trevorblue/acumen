@@ -1848,6 +1848,24 @@ acumen/
 
 **Acoustic record (one row per sound clip):**
 
+> **⚠ SUPERSEDED 2026-09-19.** The block below is the contract as designed,
+> before any audio was processed. **The real contract is whatever
+> `notebooks/02_acoustic_preparation.ipynb` §8 writes to
+> `outputs/prep/manifest.parquet`**, restated in `acoustic/ingest.py`. Four
+> things changed on contact with the data:
+>
+> | Designed | Actual | Why |
+> |---|---|---|
+> | `source` (the dataset folder) | **`rig`** (the physical recorder) | folder predicts class perfectly — a 100% tautology. Rig collapses folders sharing a recorder and gives the honest 86.9% (F-02). **The field called "anti-shortcut" here *was* the shortcut.** |
+> | `true_label`, `audio_path` | `cls`, `path` / `clip_path` | naming only |
+> | **6 classes** (`voice`, `animal`) | **7 classes** — `human_voice`, `animal_distress`, `animal_normal` | D-09: distress is the threat evidence, normal is not. Merging them discards the distinction the system exists to make |
+> | 3 splits | **4** — plus `test_crossdomain` | D-03 (band-limited is train-only) and D-15 (Vietnam is the cross-region test) collide on 547 clips; D-24 resolves it |
+>
+> Also added: `band_limited` (D-03), `centre` (onset, F-05), `win` (window
+> index). `timestamp` is **not** carried — file mtime orders the chronological
+> calibration hold-out (D-05) and is then dropped, because it describes the
+> download, not the recording.
+
 ```
 {
   clip_id: str,
