@@ -91,7 +91,7 @@ separately, never pooled into a headline accuracy.
 > | `chainsaw` 80 clips, single-source | **618 clips, 3 rigs** (Zenodo 5824433, D-22) |
 > | `vehicle` 80 clips, single-source | **314 clips, 2 rigs** (freesound re-label, D-21) |
 > | D-13 cannot run for them | **D-13 runs for all 7 classes** |
-> | Rig baseline 86.9% | **83.7%** after D-08 ambience mining |
+> | Rig baseline 86.9% | **83.7% on the balanced sample** after D-08 ambience mining (86.0% on the full corpus — quote the balanced figure, and always say which) |
 > | Loudness probe 43.4% | **−0.3% lift** after D-16 normalisation — closed |
 > | Real audio files 64,359 | see `NOTEBOOK_02_HANDOFF.md` |
 >
