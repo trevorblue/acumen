@@ -5,11 +5,30 @@ pyyaml>=6.0
 python-dateutil>=2.9
 
 # --- Acoustic (Brain 1) ---
-tensorflow>=2.16
-tensorflow-hub>=0.16      # YAMNet
-birdnetlib>=0.17          # BirdNET
+# Install in the order below. Arms 1-6 (O7) need only the first group; the
+# rest are O7b and can wait. On a CPU-only machine the transformer backbones
+# (BEATs, CLAP, Perch) cost hours per full embedding pass -- see D-27.
 librosa>=0.10
 soundfile>=0.12
+pyarrow>=15.0             # manifest.parquet (C-08)
+
+#   group 1 -- O7's six arms
+tensorflow>=2.16
+tensorflow-hub>=0.16      # YAMNet          16 kHz, 1024-d
+birdnetlib>=0.17          # BirdNET         48 kHz, 1024-d
+
+#   group 2 -- O7b, added by D-25/D-26. NOT required for O7.
+torch>=2.2                # PANNs, BEATs, CLAP all run on torch
+torchaudio>=2.2
+transformers>=4.40        # BEATs-bio, CLAP (laion/clap-htsat-unfused)
+laion-clap>=1.1           # CLAP zero-shot arm
+panns-inference>=0.1.1    # PANNs CNN14     32 kHz, 2048-d
+#   Perch 2.0 ships via TF Hub / Kaggle Models, no extra package
+
+# LICENCE NOTE, carry into the thesis: birdnet and beats_bio are
+# CC-BY-NC-SA-4.0 (non-commercial). 346 freesound files are CC BY-NC. Any
+# model trained on them inherits that restriction. yamnet, perch_v2, clap and
+# panns_cnn14 are Apache-2.0. See config.yaml: acoustic.backbone_inputs.
 
 # --- Spatial / Earth Observation (Brain 2) ---
 earthengine-api>=0.1.400
