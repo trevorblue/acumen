@@ -19,7 +19,7 @@ When something is fixed, move it to §4 with the commit that closed it.
 | | |
 |---|---|
 | **Open, blocking** | **0** — both cleared 2026-09-19 |
-| **Open, quality** | **2** — DEF-3 (real-audio mixing) and DEF-5 (the 2,500 cap) |
+| **Open, quality** | **4** — DEF-3, DEF-5, DEF-9, DEF-10 |
 | **Open, hygiene** | **0** |
 | **Permanent limitations** | **7** — cannot be fixed, must be stated in the thesis |
 | **Closed** | **12** |
@@ -220,6 +220,79 @@ nothing and sits in a small split.
 
 **Fix.** Drop clips whose RMS cannot reach the 0.05 target, and count them like
 the other failures rather than passing them through.
+
+---
+
+### DEF-9 · The reported test set contains no band-limited audio at all
+
+**What it is.** Checking rig composition after DEF-1 was fixed:
+
+```
+rig                  train  calib   test
+katsis_audiomoth      1064      0      0   <- TRAIN ONLY
+rodopi_aru             729      0      0   <- TRAIN ONLY
+swahili_callcenter       6      0      0
+congo_elp                1      0      0
+                      ----
+                      1800  = exactly the band-limited count
+```
+
+**This is D-03 working correctly**, not a bug — band-limited sources are
+train-only by design. What was never recorded is the consequence:
+
+> **Every reported number is measured on 16 kHz+ audio.** The deployment
+> target is an AudioMoth, which is what Katsis and Rodopi *are*. The test set
+> is cleaner than anything the field will produce, and the size of that gap is
+> **unmeasured**.
+
+It is the mirror of the codec finding: D-03 stops band-limiting inflating the
+headline figure, and in doing so makes that figure unrepresentative of the
+condition the system exists for. Both halves are true; only one was written
+down.
+
+**Not blocking.** The corpus is usable today. This changes what may be
+*claimed*, and closing it would let the gap be measured rather than guessed.
+
+**Fix — a fourth split, following D-24's precedent.** D-24 resolved an
+identical collision by adding a split instead of bending a rule:
+
+```
+test_bandlimited    held-out Katsis and Rodopi recordings
+                    never trained on
+                    reported SEPARATELY from the headline test split
+```
+
+The headline figure stays clean under D-03; the deployment-realistic figure
+gets measured. *"Performance degrades by X on band-limited audio"* then
+becomes a reportable finding rather than an unknown. One re-run, no audio
+reprocessed. Recorded as **F-33**.
+
+---
+
+### DEF-10 · `chainsaw`'s test set is a single source
+
+```
+chainsaw  train  568   3 rigs: rodopi 535, esc50 31, freesound 2
+          calib   25   2 rigs: esc50 24, freesound 1
+          test    25   1 rig : esc50 25          <- single source
+```
+
+Every other class draws test clips from **2–4 rigs**. `chainsaw` draws from
+one, because its 83 testable clips are 80 ESC-50 plus 3 Freesound — Rodopi,
+the only genuine *field* chainsaw source, is 8 kHz and therefore train-only
+under D-03.
+
+So the reported `chainsaw` score answers *"can it detect a curated,
+close-range ESC-50 recording"* — not *"can it detect a chainsaw across a
+forest"*, which is the deployment condition and exactly why Rodopi was
+acquired (F-27, D-22).
+
+**Fix.** DEF-9's `test_bandlimited` closes this too: it gives Rodopi
+chainsaws somewhere to be evaluated, which is the only way to check whether
+those 535 training clips taught anything that transfers.
+
+**If not fixed:** report the `chainsaw` figure as ESC-50-only, with a
+bootstrap interval, and state that field-chainsaw performance is untested.
 
 ---
 

@@ -1939,6 +1939,101 @@ structural reason, documented rather than retried.
 
 ---
 
+### F-33 · The test set contains no 8 kHz audio, so it is cleaner than deployment
+
+*2026-09-19* — found by checking rig composition after D-29 fixed the split
+
+---
+
+D-29 made the split usable, and that made something visible that the broken
+split had been hiding. Checking which **rigs** appear in each split:
+
+```
+rig                  train  calib   test
+katsis_audiomoth      1064      0      0   <- TRAIN ONLY
+rodopi_aru             729      0      0   <- TRAIN ONLY
+swahili_callcenter       6      0      0   <- TRAIN ONLY
+congo_elp                1      0      0   <- TRAIN ONLY
+                      ----
+                      1800  = exactly the band-limited count
+```
+
+**This is not a defect. It is D-03 working exactly as specified** —
+band-limited sources are train-only and must not enter the reported test
+split. The four rigs above are all 8 kHz.
+
+**The consequence was never written down:**
+
+> **Every number this project reports is measured on 16 kHz+ audio** —
+> Xeno-Canto, GBIF, Luhya, Freesound, Kaggle, ESC-50. The deployment target is
+> an **AudioMoth**, which is what Katsis and Rodopi *are*. The test set is
+> therefore cleaner than anything the field will produce, and the gap between
+> the reported number and the deployed number is **unmeasured**.
+
+This is the mirror image of the codec finding. D-03 protects the headline
+figure from being inflated by band-limiting; in doing so it makes that figure
+unrepresentative of the condition the system is built for. **Both halves are
+true and only one was recorded.**
+
+---
+
+**A second consequence, specific to `chainsaw`.**
+
+```
+chainsaw  train  568   3 rigs: rodopi 535, esc50 31, freesound 2
+          calib   25   2 rigs: esc50 24, freesound 1
+          test    25   1 rig : esc50 25          <- single source
+```
+
+Every other class draws test clips from **2 to 4 rigs**. `chainsaw` draws from
+one. Its 83 testable clips are 80 ESC-50 plus 3 Freesound, because Rodopi —
+the only genuine *field* chainsaw source in the corpus — is 8 kHz and
+therefore train-only.
+
+So the reported `chainsaw` score answers *"can it detect a curated,
+close-range ESC-50 chainsaw recording"*, not *"can it detect a chainsaw heard
+across a forest through vegetation"*, which is the deployment condition and
+precisely why Rodopi was acquired (F-27, D-22).
+
+---
+
+**Proposed remedy: a fourth split, following D-24's precedent.**
+
+D-24 resolved an identical collision — two correct rules meeting on the same
+clips — by creating a third split rather than bending either rule. The same
+move works here:
+
+```
+test_bandlimited    held-out Katsis and Rodopi recordings
+                    never trained on
+                    reported SEPARATELY from the headline test split
+                    answers: "what happens on AudioMoth-quality audio?"
+```
+
+**What this buys:**
+
+- the headline figure stays clean under D-03, unchanged;
+- the deployment-realistic figure is **measured instead of guessed**;
+- `chainsaw` gains a field-recorded test set, which is the only way to check
+  whether Rodopi's 535 clips taught anything that transfers;
+- the difference between the two numbers becomes a *reportable finding* —
+  "performance degrades by X when the audio is band-limited" is a result, and
+  a useful one for anyone planning a real deployment.
+
+**Cost:** one re-run of notebook 02. No audio is reprocessed.
+
+> **The pattern, for the third time.** D-03 (F-33), D-05 (D-29) and D-21
+> (DEF-2) were all rules that were correct in isolation and had an unstated
+> consequence. None of them was wrong. Each needed one line measuring what it
+> actually did to the data. **A rule is not validated by being right; it is
+> validated by measuring its effect.**
+
+**Status:** open, recorded as DEF-9 and DEF-10 in `docs/DEFECT_REGISTER.md`.
+Not blocking — the corpus is usable today, and this improves what can be
+claimed about it.
+
+---
+
 ### F-32 · The crossfade was blunting the feature it protects, and splits leaked across labels
 
 *2026-09-19* — the last two fixable failures, plus the bug found chasing them
