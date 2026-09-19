@@ -215,7 +215,7 @@ documented defaults, not confirmed by loading weights. Check before use.
 | **Tsavo ambience: 4.12 h** | Against a stated 20–50 h minimum (~20%). GBIF holds 11.7 h *including* the calls, so the ceiling is arithmetic. **Scope the claim to *Kenyan* ambience**, Tsavo subset identified. |
 | **`vehicle` is distant traffic** | 234 of 314 clips are field ambience *containing* distant engines. The model may favour distant vehicles over close ones — the opposite of the operational need. |
 | **`chainsaw` is 618 clips** | Three rigs now, but one is 3 Freesound files and one of those is a *toy* chainsaw. |
-| **`animal_distress` is one species, one site** | ~85 Amboseli elephant calls plus 207 Xeno-Canto bird alarms — acoustically very different phenomena under one label. |
+| **`animal_distress` bundles two acoustically unrelated phenomena** | 85 Amboseli elephant calls (one site) + **207 Xeno-Canto bird alarms across 113 species**. A rumble and a bird alarm share a label and almost no acoustic structure — a single class boundary has to cover both. Report per source, never pooled, and expect the class to behave as two. |
 | **Snaring is silent** | Major Tsavo method, no acoustic signature. Caught only indirectly via `vehicle` / `human_voice`. |
 | ~~**`mtime` is a proxy for capture time**~~ | **SUPERSEDED by D-29.** mtime is no longer used for splitting at all — it encoded download order, which correlates with class, so sorting by it *was* sorting by class. Kept as provenance only. Original note: D-05's chronological split used file modification time; most sources carry no real timestamp. |
 

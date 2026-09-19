@@ -259,7 +259,7 @@ outcomes so the fix for each is traceable.
 |---|---|
 | **Snaring is silent** | A major Tsavo poaching method with no acoustic signature. The branch is structurally blind to it (F-11). Thesis limitation, not a data gap. |
 | **Vietnam n=87** | 87 clean Vietnamese gunshots exist. No more can be recovered (F-13). |
-| **`animal_distress` is one species, one site** | Amboseli elephants only. No other source labels distress. |
+| **`animal_distress` is thin, and acoustically two different things** | 292 clips: **207 Xeno-Canto alarm calls across 113 bird species** + 85 Amboseli elephant clips. *Corrected 2026-09-19 — this previously read "Amboseli elephants only, no other source labels distress", which was wrong.* A bird alarm and an elephant rumble share a label but share almost no acoustic structure. Report per source. |
 | **346 freesound files are CC BY-NC** | Non-commercial restriction inherited by anything trained on them. Decide: exclude, or attribution appendix (F-26). |
 
 ---
