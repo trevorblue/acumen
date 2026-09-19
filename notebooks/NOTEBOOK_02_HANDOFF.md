@@ -4,8 +4,29 @@
 this instead of re-opening the notebook. Figures are taken from the executed
 outputs, not retyped from memory.
 
-**Status:** complete and verified. 68 cells, zero errors, nothing unexecuted,
-leakage assertions passing. Last verified 2026-09-19, commit `3dfc389`.
+> ## ⛔ BLOCKED — read this before anything else
+>
+> **Notebook 02 never wrote its manifest (C-08).** It produced 11,220 prepared
+> clips at `outputs/prep/cache/<clip_id>.npy`, and **nothing on disk says which
+> class, split, rig or source any of them belongs to.** `clip_id` is
+> `sha1(path|win)[:16]` — a one-way content address. The table holding every
+> label and split, `split_df`, existed only in kernel memory and is gone.
+>
+> **Notebook 03 cannot start until this is fixed.** The figures below are all
+> correct and all still true; they simply describe a table that is not on disk.
+>
+> **Fix, already written into the notebook as §8:** three cells that write
+> `outputs/prep/manifest.parquet` and read it back in a fresh subprocess.
+> **Notebook 02 must be re-run once.** §5 skips any clip whose `.npy` already
+> exists, so all 11,220 cached arrays are reused and only the cheap DataFrame
+> work recomputes.
+>
+> Until that run finishes, treat every "where to find it" path in §6 below as
+> **not yet valid**.
+
+**Status:** prepared audio complete and verified; **manifest not yet emitted.**
+71 cells (68 executed + §8's 3 pending the re-run), zero errors, leakage
+assertions passing. Last verified 2026-09-19, commit `3dfc389`.
 
 ---
 

@@ -3006,6 +3006,98 @@ design, and it should not be buried inside a comparison between two of them.
 
 ## Corrections
 
+### C-08 · Notebook 02 prepared 11,220 clips and never wrote down what they were
+
+*2026-09-19* — the most expensive defect found in the project, and it was
+found by reading, not by running
+
+---
+
+**What was on disk:**
+
+```
+outputs/prep/cache/0000c5bb628a8237.npy     192,128 bytes
+outputs/prep/cache/0002835df3325165.npy     192,128 bytes
+...                                          x 11,220,  2.2 GB total
+```
+
+**What was not on disk: anything saying which class, split, rig or source any
+of them belonged to.**
+
+`clip_id = sha1(f"{path}|{win}")[:16]` — a content address. It is stable and
+correct and it is **one-way**. Nothing recovers `gunshot`, `train`,
+`katsis_audiomoth` from a hex string.
+
+Every labelling decision the notebook made lived in `split_df`, a pandas
+DataFrame **in kernel memory**:
+
+| Decision | What it produced | Where it lived |
+|---|---|---|
+| D-08 | 4.12 h of mined Tsavo ambience with onsets | `split_df` |
+| D-21 | the multi-label explosion — one file, two classes | `split_df` |
+| D-22 | 535 Rodopi events expanded into windows | `split_df` |
+| D-04 | which clips survived dedup | `split_df` |
+| D-24 | the `test_crossdomain` hold-out | `split_df` |
+| global split | 9,707 recordings, none straddling | `split_df` |
+
+`to_parquet` appears **zero times** in the notebook. When the kernel stopped,
+all of it went.
+
+---
+
+**Why four verified runs did not catch it.**
+
+Every check in the notebook ran **inside the kernel that built `split_df`**.
+The dedup assertion, the leakage assertion, the straddling assertion, all six
+probe families — each one read the variable from memory and each one passed
+honestly. They were testing the right things. They simply could not observe
+the one property that mattered to the next notebook: *does this survive the
+process exiting?*
+
+**A notebook cannot verify its own persistence from inside itself.** The
+check has to run somewhere the variable does not exist.
+
+> **The audit question that found it was not "is this correct?" but "what does
+> notebook 03 open?"** The first question had been asked many times and
+> answered yes. The second had never been asked at all, because notebook 03
+> does not exist yet, so nothing had ever tried to consume the output.
+
+---
+
+**The fourth instance of one pattern.** F-17 (errors swallowed by
+`except: continue`), C-04 (remedies recorded as done, absent from code), C-06
+(`config.yaml` never parsed), and now this:
+
+> **Work that was done is not the same as work that was saved, and a passing
+> check is not the same as a check that could have failed.**
+
+In all four, the work itself was correct. What was missing was any path by
+which the *absence* could announce itself.
+
+---
+
+**Remedy — section 8, three cells:**
+
+1. **Write the manifest.** `split_df` + `clip_id` + `clip_path` →
+   `outputs/prep/manifest.parquet`. Rows whose array is missing are dropped
+   and counted, never silently kept.
+2. **Read it back in a `subprocess`** — a genuinely fresh interpreter, where
+   `split_df` does not exist. Asserts the columns notebook 03 needs, that rows
+   resolve to real `(48000,) float32` arrays, and that the no-straddling
+   contract still holds *when read from disk rather than memory*.
+3. The check **fails the notebook** on a bad readback rather than printing a
+   warning.
+
+**Cost to recover: near zero.** Section 5 already skips any clip whose `.npy`
+exists (`if dest.exists(): skipped += 1; continue`), so re-running reuses all
+11,220 cached arrays. Only the cheap DataFrame work recomputes.
+
+**Status: remedy written and syntax-verified; notebook 02 must be re-run once
+to emit `manifest.parquet`.** Until that run completes, notebook 03 has no
+input, and the 2.2 GB cache remains unusable.
+
+---
+
 ### C-07 · The config declared six backbones in one key and two in another
 
 *2026-09-19* — found by a cross-document audit, not by running anything
