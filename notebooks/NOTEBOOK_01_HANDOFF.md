@@ -136,14 +136,27 @@ decode → resample 16 kHz → average to mono → window to 3.0 s
 Amplitude was missing from this contract until 2026-09-15. **That omission is
 what allowed F-19.**
 
+**Applied in preparation — notebook 02, baked into every cached clip:**
+
 ```python
 def normalise(y, target_rms=0.05):
     rms = np.sqrt(np.mean(y ** 2))
     return y * (target_rms / (rms + 1e-9)) if rms > 0 else y
+```
 
+**Applied per epoch in the training loader — notebook 04, NEVER the cache:**
+
+```python
 def random_gain(y, db_range=(-20, +6)):
     return y * (10 ** (np.random.uniform(*db_range) / 20))
 ```
+
+> **These two were previously shown as one block, and that caused C-10.**
+> They belong to different stages and must never be applied together at
+> preparation time. Baked into the cache, a clip carries one fixed level
+> forever and the model learns *"this clip is quiet"*; applied per epoch, it
+> learns *"level carries no information"* — which is the whole point of
+> D-16.
 
 ---
 

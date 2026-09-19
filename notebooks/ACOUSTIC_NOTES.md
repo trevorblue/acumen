@@ -3555,6 +3555,70 @@ C-08's manifest write disappeared.
 
 ---
 
+### C-10 · A training augmentation lived in the preparation notebook for five days
+
+*2026-09-19* — found by asking "does notebook 02 contain only notebook-02 work?"
+
+---
+
+`random_gain` was defined in `02_acoustic_preparation.ipynb` and **never
+called** — not once, from the commit that introduced it (`0508ed5`,
+2026-09-14) until it was removed. Dead from the moment it was typed.
+
+**It did not creep in. It was copied in.** `NOTEBOOK_01_HANDOFF.md` presents
+the D-01 ingest contract as two functions side by side:
+
+```python
+def normalise(y, target_rms=0.05):     # preparation  -> notebook 02
+    ...
+def random_gain(y, db_range=(-20, +6)):  # TRAINING    -> notebook 04
+    ...
+```
+
+Both are correct code. The **grouping** is what is wrong: one shapes the
+cache, the other must never touch it. Writing notebook 02, both were
+transcribed, because the handoff presented them as a single contract under one
+heading.
+
+---
+
+**Why a dead function mattered.**
+
+It sat directly beneath `normalise_rms`, which *is* applied to every cached
+clip. Anyone auditing what shaped the cache would reasonably conclude that
+random gain was baked in. It was not — and nothing in the notebook said so.
+
+That misreading has teeth. If gain *were* baked in, each clip would carry one
+fixed level forever and the model would learn **"this clip is quiet"** instead
+of **"level carries no information"** — the exact failure D-16 exists to
+prevent. A reader checking whether D-16 was honoured would have found the
+function, assumed it ran, and concluded the opposite of the truth.
+
+---
+
+**Fixed:**
+
+- removed from notebook 02, with a comment recording where it went and why;
+- the implementation moved to `NOTEBOOK_02_HANDOFF.md` §5, under
+  *"Augmentations belong in the training loader, not the cache"*;
+- `NOTEBOOK_01_HANDOFF.md`'s block split in two, so the next reader cannot
+  repeat the transcription.
+
+No re-run was needed: a function with no call sites cannot change output.
+
+---
+
+> **The same shape as D-32, hours apart.** Neither the handoff block nor
+> `real_audio_mixing`'s `backgrounds:` line was *false*. Both were organised
+> in a way that invited a wrong implementation — one by grouping two stages
+> under one heading, the other by naming folders where rows were meant.
+>
+> **Documentation fails differently from code.** Code fails loudly when wrong.
+> A document that is merely *arranged* badly produces a confident, plausible,
+> incorrect implementation, and nothing anywhere reports an error.
+
+---
+
 ### C-09 · Two notebooks numbered 02, teaching two incompatible contracts
 
 *2026-09-19* — spotted by the user, not by the audit script
