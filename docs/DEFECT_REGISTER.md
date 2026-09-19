@@ -2,6 +2,17 @@
 
 *Opened 2026-09-19, after notebook 02's first full run and a cross-document audit.*
 
+### What the prefixes mean
+
+| Prefix | Means | Where it lives |
+|---|---|---|
+| **DEF-n** | **Defect** — open, needs fixing | this file |
+| **L-n** | **Limitation** — permanent, cannot be fixed, must be stated in the thesis | this file |
+| **F-n** | **Finding** — something discovered about the data | `notebooks/ACOUSTIC_NOTES.md` |
+| **D-nn** | **Decision** — a choice made and justified | `notebooks/ACOUSTIC_NOTES.md` |
+| **C-nn** | **Correction** — something this project got wrong and fixed | `notebooks/ACOUSTIC_NOTES.md` |
+| **O-n** | **Objective** — the thesis objectives O1–O24 | `docs/ROADMAP.md` |
+
 **One page. Every open item, numbered, with its severity and its fix.**
 When something is fixed, move it to §4 with the commit that closed it.
 
@@ -17,7 +28,7 @@ When something is fixed, move it to §4 with the commit that closed it.
 
 ## 1 · Blocking — fix before any model is trained
 
-### D-1 · The train/test split is unusable for 5 of 7 classes
+### DEF-1 · The train/test split is unusable for 5 of 7 classes
 
 **What it is.** Five classes have too few clips in a split to be used at all.
 
@@ -89,7 +100,7 @@ is more defensible than a split ordered by download history.
 
 ---
 
-### D-2 · The multi-label training target is ambiguous
+### DEF-2 · The multi-label training target is ambiguous
 
 **What it is.** `config.yaml` declares a multi-label head:
 
@@ -126,7 +137,7 @@ rest get one. Correct the D-21 note from 266 to 46.
 
 ## 2 · Quality — will degrade results, not prevent them
 
-### D-3 · `human_voice` is 83% predictable from packaging alone
+### DEF-3 · `human_voice` is 83% predictable from packaging alone
 
 ```
                  precision    recall  f1-score   support
@@ -150,7 +161,7 @@ treatment helps the padded `gunshot` clips.
 
 ---
 
-### D-4 · Class imbalance is 8.6 : 1 after balancing
+### DEF-4 · Class imbalance is 8.6 : 1 after balancing
 
 `vehicle` 314 against `gunshot` 2,500. This is exactly why the shortcut probe
 scored **0.000** on the three smallest classes — a classifier under imbalance
@@ -162,7 +173,7 @@ support. Without it the real model reproduces the probe's behaviour and
 
 ---
 
-### D-5 · Training uses 12% of the available data
+### DEF-5 · Training uses 12% of the available data
 
 ```
 usable clips in the corpus : 91,417
@@ -182,7 +193,7 @@ but currently an accident rather than a choice.
 
 ---
 
-### D-6 · One silent clip in the calibration split
+### DEF-6 · One silent clip in the calibration split
 
 ```
 esc50_vehicle/car_horn/1-26176-A-43.wav   ->  RMS 7.45e-09
@@ -199,7 +210,7 @@ the other failures rather than passing them through.
 
 ## 3 · Hygiene — cosmetic, minutes each
 
-### D-7 · The band-limited assertion message is stale
+### DEF-7 · The band-limited assertion message is stale
 
 ```
 band-limited clips : 2,347
@@ -210,7 +221,7 @@ Reads as a violation. It is **D-24 working exactly as designed** — band-limite
 Vietnam audio is deliberately held in `test_crossdomain`. Only the message is
 wrong.
 
-### D-8 · Documented figures drifted from the latest run
+### DEF-8 · Documented figures drifted from the latest run
 
 | Figure | Docs say | This run |
 |---|---|---|
@@ -235,6 +246,27 @@ All small, none change a conclusion. Sync them so no two documents disagree.
 | L-6 | **`animal_distress` is one species, one site** | 292 clips, Amboseli elephants plus Xeno-Canto alarm calls. Report separately, never pooled. |
 | L-7 | **Padding is 78.5% `gunshot`** | Skewed, but C-05 tested it: the `silence_ratio` lift survives at +6.2% on clips that were never padded, so it is genuine temporal structure. Declare the skew. |
 
+### What each limitation costs, in objectives
+
+**Only L-2 blocks anything.** The rest narrow what may be *claimed*, not what
+can be *built*.
+
+| Limitation | Objectives touched | Effect |
+|---|---|---|
+| **L-2** Tsavo ambience 4.14 h | **O13** audio-grounded simulation · **O16** autoencoder · **O19** silence anomaly · **O22** weather-adjusted confidence · plus `false_alarms_per_sensor_day` | **Blocks validation, not implementation.** All four are built and demonstrated on available regional audio; none can be *validated on Tsavo*. Demote to **Tier A "illustrative"**, with Tier B validation deferred to partner data. |
+| **L-1** codec +9.0% | O7, O7b | Report every arm against the **86.9% rig baseline**, never as raw accuracy. The leak is part of why rig predicts class, so the rig baseline already absorbs it. |
+| **L-5** chainsaw test = 25 | O7, O7b | **Under-stated earlier.** `chainsaw` is one seventh of any macro-average, computed from 25 clips. Its interval is wide enough to produce a false arm ranking. Report per-class PR-AUC with intervals, and rank arms only on classes that can support a ranking — naming which. |
+| **L-4** Vietnam n = 87 | cross-region transfer (Tier A) | Finding survives; the "cleanest publishable unit" framing does not. Quote the bootstrap interval in the same sentence as the claim. |
+| **L-6** `animal_distress` 1 species, 1 site | co-occurrence evidence | **Not in `risk_classes`** — `[gunshot, vehicle, chainsaw, human_voice]` — so the noisy-OR risk score is unaffected. It weakens only the "BirdNET distress AND YAMNet gunshot" co-occurrence argument. |
+| **L-3** snaring is silent | O1 scope | The claim is *"acoustically detectable threats"*, never *"poaching"*. |
+| **L-7** padding 78.5% `gunshot` | none | Tested by C-05; the lift survives on never-padded clips. Declare the skew, change nothing. |
+
+> **The honest summary.** Four objectives move from *validated* to
+> *demonstrated*. That is what the Tier A / B / C architecture exists to
+> absorb, and stating it deliberately is stronger than letting an examiner
+> find it. What may **not** be written anywhere is *"validated on Tsavo
+> soundscapes."*
+
 ---
 
 ## 5 · Closed this session
@@ -256,5 +288,5 @@ All small, none change a conclusion. Sync them so no two documents disagree.
 |---|---|
 | 4 clips failed preparation | 4 of 11,224. Counted and named, not swallowed — which is the behaviour F-17 exists to enforce. |
 | 11 duplicates dropped | Dedup working. Caught two genuinely identical Xeno-Canto `Cuculus_solitarius` recordings. |
-| Probe scores **0.000** on 3 classes | This is the **shortcut** probe. Zero means packaging reveals nothing about those clips. A pass, not a failure. *(Caveat: they are also the 3 smallest classes, and imbalance alone suppresses them — see D-4. Do not over-claim.)* |
+| Probe scores **0.000** on 3 classes | This is the **shortcut** probe. Zero means packaging reveals nothing about those clips. A pass, not a failure. *(Caveat: they are also the 3 smallest classes, and imbalance alone suppresses them — see DEF-4. Do not over-claim.)* |
 | Probe table says loudness `NOT FIXED` | The label is wrong. "Loudness" bundles **LEVEL** (rms/dbfs — the confound, now **+0.1%**, dead) with **SHAPE** (crest/peak at fixed RMS — genuine content, **+13.6%**, signal you want). |
