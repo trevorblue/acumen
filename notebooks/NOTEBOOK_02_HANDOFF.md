@@ -4,29 +4,39 @@
 this instead of re-opening the notebook. Figures are taken from the executed
 outputs, not retyped from memory.
 
-> ## ⛔ BLOCKED — read this before anything else
+> ## ✅ READY — manifest written, split fixed
 >
-> **Notebook 02 never wrote its manifest (C-08).** It produced 11,220 prepared
-> clips at `outputs/prep/cache/<clip_id>.npy`, and **nothing on disk says which
-> class, split, rig or source any of them belongs to.** `clip_id` is
-> `sha1(path|win)[:16]` — a one-way content address. The table holding every
-> label and split, `split_df`, existed only in kernel memory and is gone.
+> **Both blockers are cleared (2026-09-19).**
 >
-> **Notebook 03 cannot start until this is fixed.** The figures below are all
-> correct and all still true; they simply describe a table that is not on disk.
+> - **C-08** — the manifest was never saved. Now written by §8 to
+>   `outputs/prep/manifest.parquet`, and read back in a fresh subprocess so
+>   the absence of it can never pass silently again.
+> - **DEF-1** — the split sorted on file mtime, which is download order, so
+>   five of seven classes were unusable. Replaced by a stratified grouped
+>   allocation (**D-29**).
 >
-> **Fix, already written into the notebook as §8:** three cells that write
-> `outputs/prep/manifest.parquet` and read it back in a fresh subprocess.
-> **Notebook 02 must be re-run once.** §5 skips any clip whose `.npy` already
-> exists, so all 11,220 cached arrays are reused and only the cheap DataFrame
-> work recomputes.
+> ```
+> split            train  calib  test  test_crossdomain
+> ambience          1620    206   206               460
+> animal_distress    204     44    44                 0
+> animal_normal     1747    375   375                 0
+> chainsaw           568     25    25                 0
+> gunshot           1869    271   271                87      <- was 0 calib, 0 test
+> human_voice       1751    374   374                 0
+> vehicle            218     47    47                 0
+> ```
 >
-> Until that run finishes, treat every "where to find it" path in §6 below as
-> **not yet valid**.
+> `gunshot` went from **0 calibration clips to 271**. Every class clears a
+> floor of 25, and the assertion enforcing it was verified to *fail* against
+> both original bugs.
+>
+> **Known and open, not blocking — see `docs/DEFECT_REGISTER.md`:**
+> **DEF-9** the reported test split contains **no band-limited audio at all**
+> (D-03 working correctly), so every number is measured on cleaner audio than
+> an AudioMoth produces; **DEF-10** `chainsaw`'s 25 test clips are all ESC-50.
+> Both close with a fourth split, `test_bandlimited`.
 
-**Status:** prepared audio complete and verified; **manifest not yet emitted.**
-71 cells (68 executed + §8's 3 pending the re-run), zero errors, leakage
-assertions passing. Last verified 2026-09-19, commit `3dfc389`.
+**Status:** complete and verified. 71 cells, **37/37 code cells executed, zero errors**, leakage assertions and the new per-class floor assertion passing, fresh-process readback passing. Last verified 2026-09-19, commit `12d9c57`.
 
 ---
 
@@ -53,10 +63,10 @@ was never preparation for its own sake — it was to make those numbers fall.**
 |---|---:|---|
 | **LEVEL** (`rms`, `dbfs`) | **−0.3%** | **CLOSED** — D-16 |
 | **duration** | **CONSTANT** | **removed by construction** — D-01 |
-| **DC offset** | **+0.3%** | **CLOSED** |
+| **DC offset** | **+0.0%** | **CLOSED** |
 | SHAPE (`crest`, `peak`) | +13.6% | genuine acoustic content |
 | sparsity (`silence_ratio`) | +10.7% | **mixed** — see §6 |
-| codec (`spectral_flatness`) | **+9.1%** | **NOT closed** — see §6 |
+| codec (`spectral_flatness`) | **+9.0%** | **NOT closed** — see §6 |
 
 **Proof the contract is applied, not merely written:**
 
@@ -69,13 +79,15 @@ Zero variance beats a reduced number: those features were not weakened, they
 **cannot carry information at all**.
 
 **Rig baseline: 86.9% → 83.7%** on the balanced sample, below where notebook 01
-started.
+started. Within the training split alone it is now **82.9%** (was 86.0% before
+D-29 — the training set is no longer one corpus per class).
 
 ---
 
 ## 3. The prepared corpus
 
 ```
+outputs/prep/manifest.parquet 11,208 rows · 19 cols · incl. `labels` multi-hot
 outputs/prep/cache/*.npy      11,220 clips · 48,000 float32 each · ~2.2 GB
 ```
 
@@ -104,7 +116,8 @@ morning — `chainsaw`, `vehicle` and `animal_distress` each had one rig.
 ### Balanced sample actually used
 
 ```
-11,224 clips · cap 2,500 per class · imbalance 126.7:1 → 8.6:1
+11,224 prepared → 11,208 after dedup and the silent-clip drop
+cap 2,500 per class · imbalance 126.7:1 → 8.6:1
 ```
 
 Every clip of every thin class is kept (`vehicle`, `chainsaw`,
@@ -119,7 +132,7 @@ cannot crowd out Tsavo (D-23).
 | Split | Purpose |
 |---|---|
 | `train` | training only |
-| `calib` | **never trained on.** Chronological holdout for calibration (D-05) |
+| `calib` | **never trained on.** Stratified per class, floor of 25 (D-29 — replaced D-05's mtime proxy) |
 | `test` | touched **once**, at the end |
 | `test_crossdomain` | **547 Vietnamese clips** — separate cross-region evaluation |
 
@@ -146,7 +159,7 @@ cannot crowd out Tsavo (D-23).
 | Read the cache, not the raw audio | `outputs/prep/cache/` |
 | **Apply `random_gain` per epoch** | D-16, deliberately *not* baked into the cache |
 | **Apply `band_limit` per epoch** | D-02, recommended not required |
-| **Apply codec augmentation per epoch** | the remedy for the +9.1% leak (§6) |
+| **Apply codec augmentation per epoch** | the remedy for the +9.0% leak (§6) |
 | Sigmoid head, 7 independent outputs | D-07 — several classes can be true at once |
 | Frozen backbones, embeddings cached once | D-11, D-12 |
 | Report per-class, never pooled | thin classes would be hidden by an average |
@@ -176,14 +189,14 @@ documented defaults, not confirmed by loading weights. Check before use.
 
 | Limitation | Detail |
 |---|---|
-| **Codec leak +9.1%** | Re-encoding cannot remove artefacts already baked in — it adds a layer. Format correlates with source. **Remedy: codec augmentation during training**, and declare it. |
+| **Codec leak +9.0%** | Re-encoding cannot remove artefacts already baked in — it adds a layer. Format correlates with source. **Remedy: codec augmentation during training**, and declare it. |
 | **`silence_ratio` is mixed** | +10.7% overall, **+5.5% survives on never-padded clips**. Genuine temporal sparsity, but **77.5% of padded clips are `gunshot`**, so part is artefact. Quote +5.5% as the genuine component. |
 | **Tsavo ambience: 4.12 h** | Against a stated 20–50 h minimum (~20%). GBIF holds 11.7 h *including* the calls, so the ceiling is arithmetic. **Scope the claim to *Kenyan* ambience**, Tsavo subset identified. |
 | **`vehicle` is distant traffic** | 234 of 314 clips are field ambience *containing* distant engines. The model may favour distant vehicles over close ones — the opposite of the operational need. |
 | **`chainsaw` is 618 clips** | Three rigs now, but one is 3 Freesound files and one of those is a *toy* chainsaw. |
 | **`animal_distress` is one species, one site** | ~85 Amboseli elephant calls plus 207 Xeno-Canto bird alarms — acoustically very different phenomena under one label. |
 | **Snaring is silent** | Major Tsavo method, no acoustic signature. Caught only indirectly via `vehicle` / `human_voice`. |
-| **`mtime` is a proxy for capture time** | D-05's chronological split uses file modification time; most sources carry no real timestamp. |
+| ~~**`mtime` is a proxy for capture time**~~ | **SUPERSEDED by D-29.** mtime is no longer used for splitting at all — it encoded download order, which correlates with class, so sorting by it *was* sorting by class. Kept as provenance only. Original note: D-05's chronological split used file modification time; most sources carry no real timestamp. |
 
 ---
 

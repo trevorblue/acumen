@@ -1847,6 +1847,12 @@ within train only            85.5%
 | sparsity (`silence_ratio`) | +10.2% | mixed; +5.5% survives on unpadded clips |
 | codec (`spectral_flatness`) | **+9.1%** | **NOT CLOSED — see below** |
 
+> **These are the 2026-09-18 run's figures.** The re-run after D-29 gives
+> DC **+0.0%**, SHAPE **+13.6%**, sparsity **+10.7%**, codec **+9.0%** —
+> the same conclusions, moved by the split change and by dropping one silent
+> clip. Quote the current numbers from `NOTEBOOK_02_HANDOFF.md`; this table
+> stays as the record of that run.
+
 ---
 
 **Vietnam resolved after sitting unused for the whole project (F-13, D-15).**
@@ -3233,7 +3239,7 @@ usable.** A split can be perfectly leak-free and still worthless.
 **Real capture timestamps do not exist for most of the corpus.** Measured:
 
 ```
-clips whose filename carries a real capture date : 1,990 of 11,209 = 18%
+clips whose filename carries a real capture date : 1,990 of 11,208 = 18%
 
 ddd_luhya    100%        katsis        0%
 vietnam      100%        kaggle        0%

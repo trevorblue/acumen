@@ -98,7 +98,7 @@ vehicle            219     47    47                 0
 [PASS] band-limited occupy only train + test_crossdomain (D-03 holds)
 ```
 
-**Cost:** one re-run of notebook 02. The 11,209 prepared clips are cached and
+**Cost:** one re-run of notebook 02. The prepared clips are cached and
 content-addressed, so no audio is reprocessed.
 
 **Side effect to declare:** D-05's chronological calibration is abandoned. Its
@@ -140,7 +140,7 @@ rule, and guessing produces a silently wrong one.
 target(clip) = multihot( {cls} ∪ {cls_extra if present} ),  keyed on clip_id
 ```
 
-`clip_id` is unique (verified: 11,209 rows, 11,209 distinct ids), so every clip
+`clip_id` is unique (verified: 11,208 rows, 11,208 distinct ids), so every clip
 resolves to exactly one 7-dimensional target. 46 clips get two hot bits; the
 rest get one. Correct the D-21 note from 266 to 46.
 
@@ -190,8 +190,8 @@ support. Without it the real model reproduces the probe's behaviour and
 
 ```
 usable clips in the corpus : 91,417
-balanced sample            : 11,209
-train split                : 7,968
+balanced sample            : 11,208
+train split                : 7,977
 ```
 
 The 2,500-per-class cap is correct for **measuring** the rig baseline — it stops
@@ -215,7 +215,7 @@ esc50_vehicle/car_horn/1-26176-A-43.wav   ->  RMS 7.45e-09
 ```
 
 The 3-second window landed on a silent stretch of the source clip. It is in
-`calib`, where `vehicle` has only 79. One clip of 11,209, but it teaches
+`calib`, where `vehicle` had only 79. One clip of 11,209, but it teaches
 nothing and sits in a small split.
 
 **Fix.** Drop clips whose RMS cannot reach the 0.05 target, and count them like
