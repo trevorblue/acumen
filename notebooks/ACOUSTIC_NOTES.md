@@ -17,7 +17,7 @@ being asked. If a conversation about the acoustic branch produced something
 worth keeping and it is not in this file, that is a bug.
 
 Companion notebooks: [`01_acoustic_eda.ipynb`](01_acoustic_eda.ipynb) ·
-[`02_ingest_prototype.ipynb`](02_ingest_prototype.ipynb)
+[`00b_ingest_prototype_SUPERSEDED.ipynb`](00b_ingest_prototype_SUPERSEDED.ipynb) *(was `02_ingest_prototype.ipynb`)*
 
 ---
 
@@ -3015,6 +3015,7 @@ design, and it should not be buried inside a comparison between two of them.
 ```
 notebooks/02_acoustic_preparation.ipynb   209 KB   68 cells run, 0 errors
 notebooks/02_ingest_prototype.ipynb        21 KB   0 of 11 code cells ever run
+  -> renamed 00b_ingest_prototype_SUPERSEDED.ipynb
 ```
 
 The audit script compared *figures across documents*. It never asked whether
@@ -3071,10 +3072,14 @@ rig; only the documentation still said `source`.
 | `docs/ARCHITECTURE.md` | build rule 3 now names `rig`; the non-negotiable-fields note explains why, rather than renaming silently |
 | `ACUMEN_Complete_Knowledge_Capture_v2.md` §27.3 | superseded banner with the four changes; original block kept as history |
 
-**Still open: what happens to `02_ingest_prototype.ipynb`.** It is dead code
-that occupies a live filename. Its `MAX_PER_SOURCE` capping, its promotion
-checklist and its persist step are all either done or superseded. Left in
-place it is a trap — the obvious file to open when told "run notebook 02".
+**Resolved 2026-09-19: renamed to `00b_ingest_prototype_SUPERSEDED.ipynb`**
+and given a banner cell stating what it gets wrong and what it got right.
+It keeps its git history and its design rationale; it no longer competes
+for the `02` slot. *"Run notebook 02"* is now unambiguous.
+
+> Deleting it was the alternative. Keeping it costs 21 KB and preserves the
+> one place where `source` is visible as a deliberate design choice rather
+> than an oversight — which is what makes F-02 a finding rather than a typo.
 
 ---
 
