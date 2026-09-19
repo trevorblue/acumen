@@ -3080,6 +3080,210 @@ six in one column without that footnote.
 ---
 
 
+### D-29 · The split is stratified per class, and mtime never touches it again
+
+*2026-09-19* — replaces D-05's chronological proxy, which was actively harmful
+
+---
+
+**The defect.** The split sorted recordings by file modification time and took
+the newest slice for calibration. The result, on a corpus of 11,209 clips:
+
+```
+class            calib   test   xdom   train
+gunshot              0      0     87    2411    <- no calibration, no in-domain test
+human_voice          0     16      0    2483
+animal_distress      0     85      0     207
+chainsaw            80      3      0     535    <- 3 test clips
+vehicle             79    205      0      29    <- 29 training clips
+```
+
+**Five of seven classes unusable.** Calibration is contribution N1, so a class
+with zero calibration clips cannot deliver the thesis's central claim.
+
+---
+
+**Why mtime was worse than useless.**
+
+mtime records when a corpus was **downloaded or decoded**, not when it was
+recorded. Download happens in batches, and a batch is almost purely one class:
+
+```
+esc50_chainsaw / esc50_vehicle   newest   2026-09-15 11:46   <- decoded last
+gbif_tsavo_sounds                         2026-09-14 16:41
+xenocanto_kenya                           2026-09-04 15:00
+freesound_ambience                        2026-09-04 06:39
+katsis_gunshot                   oldest   2026-09-04 01:13   <- every gunshot
+```
+
+So **sorting by mtime was sorting by class.** ESC-50 was decoded last because
+of the F-20 parquet memory failure, which is why `chainsaw` and `vehicle`
+landed in calibration. Katsis was fetched first, which is why every `gunshot`
+landed in train.
+
+> This is not a weak signal that failed to help. It is a signal that encoded
+> **exactly the variable the split must be independent of**. A random split
+> would have been strictly better.
+
+---
+
+**Why four verified runs missed it.** Every assertion in the notebook asked
+*"is anything leaking?"* — no recording in two splits, no duplicate across
+splits, no cross-domain clip astray. All of them passed, and all of them were
+correct. **None asked whether a class had enough rows on each side to be
+usable.** A split can be perfectly leak-free and still worthless.
+
+---
+
+**Real capture timestamps do not exist for most of the corpus.** Measured:
+
+```
+clips whose filename carries a real capture date : 1,990 of 11,209 = 18%
+
+ddd_luhya    100%        katsis        0%
+vietnam      100%        kaggle        0%
+rodopi_aru   100%        esc50         0%
+congo_elp    100%        gbif_tsavo    0%
+                         xenocanto     0%
+```
+
+**D-05 is therefore demoted from a requirement to a conditional:** chronological
+hold-out where real capture time exists, stratified otherwise, and the notes
+state which applies to which rig. Written as an unconditional requirement, it
+forced the substitution of a proxy that nobody validated.
+
+---
+
+**The replacement algorithm.**
+
+```
+1. FORCE    Vietnam -> test_crossdomain (D-24);  band-limited -> train (D-03)
+2. GROUP    one class-count vector per recording
+3. TARGET   per class: 15% to calib and test, never below a floor of 25
+4. ORDER    sort recordings RAREST-CLASS-FIRST
+5. ASSIGN   whole recording to whichever of calib/test has the largest
+            deficit on that recording's rarest class
+6. ASSERT   fail the notebook if any class falls under the floor
+```
+
+**Step 4 is the step that fixes it.** One recording can carry several classes
+(Rodopi gives `chainsaw` *and* `ambience`), so the classes cannot be stratified
+independently — this is a grouped multi-label allocation. Assigning by volume
+lets `gunshot`'s 2,498 clips fill the quota while `vehicle` takes the
+leftovers, which is a milder form of the original bug. The scarcest class must
+claim what it needs before the large ones are touched.
+
+**Measured result:**
+
+```
+split            train  calib  test  test_crossdomain
+ambience          1620    206   206               460
+animal_distress    204     44    44                 0
+animal_normal     1747    375   375                 0
+chainsaw           568     25    25                 0
+gunshot           1869    271   271                87
+human_voice       1751    374   374                 0
+vehicle            218     47    47                 0
+
+[PASS] every class clears the floor of 25
+[PASS] no leakage detected — 0 recordings straddle splits
+[OK]   D-03 allows ['train', 'test_crossdomain'] — crossdomain exempt (D-24)
+```
+
+`gunshot` went from **0 calibration clips to 271**.
+
+**The rig baseline within train moved 86.0% → 82.9%**, because the training set
+is no longer one corpus per class.
+
+---
+
+**The floor assertion was tested against the bugs it exists to catch.**
+A check that cannot fail is worthless:
+
+```
+CURRENT split                             [PASS] no problems
+replay gunshot calib/test -> train        [FAIL] gunshot: only 0 in calib; only 0 in test
+cut chainsaw test back to 3 clips         [FAIL] chainsaw: only 3 in test
+```
+
+---
+
+**`chainsaw` test is 25 clips, and that is the ceiling, not a flaw.** 535 of
+its 618 clips are 8 kHz Rodopi, which D-03 bars from test. 83 are testable;
+25 to calib and 25 to test is the most that leaves a usable train set. Report
+it with a bootstrap interval, never a bare number — and note that in a
+7-class macro-average, 25 clips is one seventh of the mean and wide enough to
+produce a false winner among 15 ablation arms.
+
+---
+
+> **The lesson, which is not about sorting keys.** The notebook's own comment
+> read: *"Chronological proxy: file mtime. Real capture timestamps would be
+> better, but most sources do not carry them — stated as a limitation, not
+> hidden."*
+>
+> The limitation was **stated and never measured**. One line would have
+> exposed it:
+>
+> ```python
+> pd.crosstab(pd.qcut(frame.mtime.rank(), 4), frame.cls)
+> ```
+>
+> mtime quartiles are nearly pure single classes. **Declaring a proxy is not
+> validating it.** A proxy must be tested against the thing it is required to
+> be independent of, before it is trusted — and the test is usually one line.
+
+---
+
+### D-30 · The multi-label target is a vector in the manifest, not an inference
+
+*2026-09-19* — removes an ambiguity that would have reached notebook 04
+
+---
+
+`config.yaml` declares a multi-label head:
+
+```yaml
+head_activation: sigmoid
+loss: binary_crossentropy
+```
+
+But the manifest encoded labels two ways at once, and D-21's note overstated
+one of them:
+
+```
+rows carrying a second label in `cls_extra` : 46
+paths appearing under more than one `cls`   : 102
+```
+
+D-21 claimed *"exploded 266 multi-label rows … these clips now count toward
+BOTH labels."* **266 rows were created; 46 of them are genuinely two-label.**
+The rest are separate 3-second windows of one recording, each carrying one
+label — which is correct behaviour, but not multi-label.
+
+**Decision: write the target into the manifest rather than let notebook 04
+infer it.**
+
+```
+labels(clip) = multihot( {cls} ∪ {cls_extra if present} ),  over config.acoustic.classes
+```
+
+keyed on `clip_id`, which is unique (11,208 rows, 11,208 distinct ids). The
+manifest now carries a `labels` column: a 7-element 0/1 vector per clip.
+
+```
+multi-label clips (>1 hot bit): 46
+```
+
+**Why in the manifest and not in the trainer.** An inference made in notebook
+04 would be invisible to notebook 03, to the ablation, and to anyone reading
+the data. A column is checkable, and the fresh-process readback now asserts it
+is present — so a future rewrite cannot quietly drop it, the way C-08's
+manifest write was dropped.
+
+---
+
+
 ## Corrections
 
 ### C-09 · Two notebooks numbered 02, teaching two incompatible contracts

@@ -18,17 +18,26 @@ When something is fixed, move it to §4 with the commit that closed it.
 
 | | |
 |---|---|
-| **Open, blocking** | **2** — nothing downstream is meaningful until these are done |
-| **Open, quality** | **4** — will degrade results, not prevent them |
-| **Open, hygiene** | **2** — cosmetic, five minutes each |
+| **Open, blocking** | **0** — both cleared 2026-09-19 |
+| **Open, quality** | **2** — DEF-3 (real-audio mixing) and DEF-5 (the 2,500 cap) |
+| **Open, hygiene** | **0** |
 | **Permanent limitations** | **7** — cannot be fixed, must be stated in the thesis |
-| **Closed this session** | **6** |
+| **Closed** | **12** |
+
+> **2026-09-19 — DEF-1, DEF-2, DEF-4, DEF-6, DEF-7 and DEF-8 are closed.**
+> Notebook 02 was re-run end to end: **37/37 cells, 0 errors**, every class
+> clears the split floor, the fresh-process readback passes, and the new
+> assertion was verified to fail against both of the original bugs. What
+> remains is **DEF-3** (mix `human_voice` into real ambience — O13 work, a
+> separate pass) and **DEF-5** (decide the 2,500-per-class cap deliberately).
 
 ---
 
 ## 1 · Blocking — fix before any model is trained
 
 ### DEF-1 · The train/test split is unusable for 5 of 7 classes
+
+> ✅ **CLOSED 2026-09-19.** Replaced by the stratified grouped split (D-29). `gunshot` went from 0 calibration clips to 271; every class clears the floor of 25; the assertion was tested against both original bugs and fails on each.
 
 **What it is.** Five classes have too few clips in a split to be used at all.
 
@@ -102,6 +111,8 @@ is more defensible than a split ordered by download history.
 
 ### DEF-2 · The multi-label training target is ambiguous
 
+> ✅ **CLOSED 2026-09-19.** The manifest now carries a `labels` column — a 7-element multi-hot vector per clip (D-30). 46 clips have more than one hot bit, confirming the rule and correcting D-21's "266".
+
 **What it is.** `config.yaml` declares a multi-label head:
 
 ```yaml
@@ -163,6 +174,8 @@ treatment helps the padded `gunshot` clips.
 
 ### DEF-4 · Class imbalance is 8.6 : 1 after balancing
 
+> ✅ **PARTLY CLOSED 2026-09-19.** The split fix removes the worst of it — no class is now starved of train or test rows. Imbalance across classes remains (`vehicle` 218 vs `gunshot` 1,869 in train), so class weights in the loss are still required in notebook 04.
+
 `vehicle` 314 against `gunshot` 2,500. This is exactly why the shortcut probe
 scored **0.000** on the three smallest classes — a classifier under imbalance
 stops predicting them at all.
@@ -195,6 +208,8 @@ but currently an accident rather than a choice.
 
 ### DEF-6 · One silent clip in the calibration split
 
+> ✅ **CLOSED 2026-09-19.** Clips whose RMS cannot reach the target are dropped and counted, like section 5's failures. One was found and removed: `esc50_vehicle/car_horn/1-26176-A-43.wav`.
+
 ```
 esc50_vehicle/car_horn/1-26176-A-43.wav   ->  RMS 7.45e-09
 ```
@@ -212,6 +227,8 @@ the other failures rather than passing them through.
 
 ### DEF-7 · The band-limited assertion message is stale
 
+> ✅ **CLOSED 2026-09-19.** The message now reads `[OK] D-03 allows ['train', 'test_crossdomain'] — test_crossdomain is exempt (D-24)`.
+
 ```
 band-limited clips : 2,347
   splits they occupy: ['test_crossdomain', 'train']  (D-03 requires ['train'])
@@ -222,6 +239,8 @@ Vietnam audio is deliberately held in `test_crossdomain`. Only the message is
 wrong.
 
 ### DEF-8 · Documented figures drifted from the latest run
+
+> ✅ **CLOSED 2026-09-19.** Figures re-read from the current run: LEVEL −0.3%, DC +0.0%, codec +9.0%, ambience 4.14 h, rig baseline 83.7% balanced / 82.9% within train.
 
 | Figure | Docs say | This run |
 |---|---|---|
