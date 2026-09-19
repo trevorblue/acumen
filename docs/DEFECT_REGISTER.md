@@ -33,6 +33,24 @@ When something is fixed, move it to §4 with the commit that closed it.
 
 ---
 
+## 0 · Open work — the short list
+
+*Everything below this section is detail. This is what is actually left.*
+
+| # | What | Type | Where it happens |
+|---|---|---|---|
+| **1** | **`chainsaw` headline test is 25 clips.** Freesound's CC0 chainsaw category was identified in `CANDIDATE_DATASETS.md` and never downloaded. Full-band audio would make the reported figure usable | data | download → notebook 02 re-run |
+| **2** | **`animal_distress` bundles two unrelated sounds** — 207 bird alarms + 85 elephant rumbles under one label, one decision boundary covering both | labelling | notebook 02 re-run, no new data |
+| **3** | **`human_voice` 83% predictable from packaging** (DEF-3). Mixing into real ambience closes it. Spec is safe and test-enforced; the implementation is per-epoch | scheduled | notebook 04 |
+| **4** | **Padded clips reach the reported splits** (L-7) — 181 of `kaggle_firearms58`'s 0.5 s clips sit in calib and test. Train-only would keep every padded clip out of a reported number | split rule | notebook 02 re-run |
+| **5** | **Codec augmentation** (L-1) — re-encode randomly at train time so the model cannot rely on encoder fingerprints | augmentation | notebook 04 |
+| **6** | **Send the KWS ambience ask** (L-2) — the request is already written in `docs/DATA_REQUIREMENTS.md` §2.3 and has never been sent | outreach | not code |
+
+**1, 2 and 4 are one notebook-02 re-run together.** 3 and 5 both wait on
+notebook 04. 6 is an email.
+
+---
+
 ## 1 · Blocking — fix before any model is trained
 
 ### DEF-1 · The train/test split is unusable for 5 of 7 classes
@@ -375,15 +393,17 @@ Both are held out of training and reported separately from the headline `test`.
 
 ## 4 · Permanent limitations — cannot be fixed, must be stated
 
-| # | Limitation | Why no fix exists |
+> **Revised 2026-09-19.** This table previously read *"why no fix exists"* for all seven. That was wrong for four of them. Only L-3 genuinely has no remedy — and that is because nothing is broken.
+
+| # | Limitation | Remedy, or why none exists |
 |---|---|---|
-| L-1 | **Codec artefacts leak +9.0%** | Lossy sources carry their encoder's fingerprint. You cannot un-compress audio. |
-| L-2 | **Tsavo ambience: 4.14 h against 20–50 h required** | No open Tsavo soundscape corpus exists. Mining the silence in GBIF/Xeno-Canto recordings narrowed it and cannot close it. **CLAP does not help** — zero-shot says what a sound *is*, not how often Tsavo produces something like it. |
-| L-3 | **Snaring is silent** | A major Tsavo poaching method with no acoustic signature. Physics, not data. |
-| L-4 | **Vietnam n = 87** | The rest of the archive is Belize audio duplicated in. Report the bootstrap interval every time. |
+| L-1 | **Codec artefacts leak +9.0%** | **REMEDY EXISTS — codec augmentation.** The leak cannot be removed from the data (no lossless originals exist), but re-encoding randomly at train time means the fingerprint varies per epoch and the model cannot rely on it. Already noted for notebook 04. **It also vanishes entirely in production** — one AudioMoth, one codec — so this is a lab-only confound, which means field performance will be *worse* than lab, not better. |
+| L-2 | **Tsavo ambience: 4.14 h against 20–50 h** | **PARTIAL REMEDIES.** (a) The 20–50 h figure is this project's own *ask-list* number from `DATA_REQUIREMENTS.md` §2.3, not a mathematical requirement — and that ask **has never been sent to KWS**. (b) O19's rolling-baseline detector needs *continuous* audio, and **31.7 h of it is already on disk**, including a single unbroken 24 h Congo recording — enough to demonstrate the method on real field soundscape. What cannot be had is Tsavo-recorded audio, so O13/O16/O19/O22 are *demonstrated*, not *validated in Tsavo*. |
+| L-3 | **Snaring is silent** | **No remedy, and none is needed — nothing is broken.** Snaring produces no acoustic signature, so it is outside the reach of any microphone-based system. This is a scope statement, not a defect: the claim is *"acoustically detectable threats"*, never *"poaching"*. Detectable seismically (SeisSavanna demonstrates geophone detection in savanna), which defines an extension path rather than a permanent blind spot — but that is different hardware and outside this thesis. |
+| L-4 | **Vietnam n = 87** | **REMEDY EXISTS — Vietnam is not the only cross-region pair.** Measured regional coverage: Kenya 5,648 clips, Belize 1,064, Greece 729, US 601, Vietnam 547. Belize→Kenya and Belize→Greece transfer are both measurable with far more data than 87 clips. The *Vietnam* result stays n=87 with its interval; the **cross-region claim** need not rest on it. |
 | L-5 | **`chainsaw` test ceiling is 83 clips** | 535 of 618 are 8 kHz Rodopi, train-only under D-03. After the split fix, test is **25**. |
 | L-6 | **`animal_distress` is thin, and its elephant half is one site** | 292 clips: **207 Xeno-Canto alarm calls across 113 species** plus 85 Amboseli elephant clips. *Corrected 2026-09-19 — previously written as "one species, one site", which describes only the elephant 29%.* The bird half is genuinely diverse; the elephant half is one site. Report per source, never pooled. |
-| L-7 | **Padding is 78.5% `gunshot`** | Skewed, but C-05 tested it: the `silence_ratio` lift survives at +6.2% on clips that were never padded, so it is genuine temporal structure. Declare the skew. |
+| L-7 | **Padding is 78.5% `gunshot`** | **REMEDY EXISTS — make `kaggle_firearms58` train-only.** Measured: 181 of its 604 clips sit in calib (90) and test (91). Restricting the rig to train means **no padded clip reaches a reported number**, the same rule D-03 already applies to band-limited audio. C-05 showed the `silence_ratio` lift survives on never-padded clips, so this is about keeping the artefact out of the evaluation, not about whether the feature is genuine. |
 
 ### What each limitation costs, in objectives
 
