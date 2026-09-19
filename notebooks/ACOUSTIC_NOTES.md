@@ -3004,6 +3004,82 @@ design, and it should not be buried inside a comparison between two of them.
 ---
 
 
+### D-28 · Zero-pad to each backbone's window, and report the handicap it creates
+
+*2026-09-19* — forced by D-25/D-26; the six backbones disagree about input length
+
+---
+
+D-01 fixed every prepared clip at **3.0 s, 16 kHz**. The six backbones do not
+agree that this is the right shape:
+
+| Backbone | wants | adaptation |
+|---|---|---|
+| `yamnet` | 16 kHz, 3.0 s | none |
+| `birdnet` | 48 kHz, 3.0 s | resample |
+| `beats_bio` | 16 kHz, variable | none |
+| `panns_cnn14` | 32 kHz, variable | resample |
+| `perch_v2` | 32 kHz, **5.0 s** | resample + **pad 2.0 s** |
+| `clap` | 48 kHz, **10.0 s** | resample + **pad 7.0 s** |
+
+Resampling is uncontroversial. **Padding is not**, because F-18 is exactly a
+padding failure: 0.5 s Kaggle gunshots padded to 3.0 s with digital silence
+taught *"short burst then silence = gunshot"*, and `silence_ratio` alone
+predicted class at +22.7% over chance.
+
+**Why that failure does not recur here.** F-18's padding was *differential* —
+only short clips were padded, and **77.5% of them were `gunshot`**. The
+artefact correlated with the label because the *decision to pad* correlated
+with the label.
+
+After D-01 every clip is exactly 3.0 s. Padding to 10 s gives **every clip
+exactly 7 s of zeros**, in every class:
+
+```
+content ratio  = 0.30   in all 7 classes
+RMS over 10 s  = 0.05 x sqrt(0.30) = 0.027   in all 7 classes
+```
+
+Constant across classes means zero information. The same argument that closed
+F-25 (duration is constant, therefore cannot predict) applies unchanged.
+
+**Decision: zero-pad, centred, and do not pad with ambience.**
+
+Padding with real ambience was considered and rejected. It would inject Belize
+or Freesound background into *every* clip of every class, including the
+cross-domain Vietnam hold-out — mixing one corpus's acoustics into another
+corpus's test set, which is precisely what D-15 exists to prevent.
+
+---
+
+**The cost, which must be reported with the arm and not buried.**
+
+CLAP sees **3 s of content in a 10 s window — 70% silence**. It was trained on
+full 10 s audio, so its embedding will be partly a description of the silence.
+Perch sees 60% content and is less affected.
+
+> **This handicaps `clap_zeroshot` and `yamnet_clap` for a reason that has
+> nothing to do with CLAP's ability to recognise a chainsaw.** If those arms
+> lose, the finding is *"CLAP given 3 s of content in a 10 s window
+> underperforms"* — **not** *"CLAP is unsuited to this task"*. Writing the
+> second when only the first was measured would be a false negative dressed as
+> a result.
+
+**The unbiased alternative, deliberately not taken:** re-read each source
+recording and cut a genuine 10 s window around the same onset. Methodologically
+cleaner, but it abandons the cached-clip contract, re-decodes the entire corpus
+per backbone, and reintroduces every path-length and codec failure notebook 02
+closed. **Recorded as future work**, and as the first thing to try if CLAP's
+arms underperform by a margin that matters.
+
+**Consequence for the write-up:** the comparison is fair among
+`yamnet`, `birdnet`, `beats_bio` and `panns_cnn14`, which all receive their
+native input. `perch_v2` and `clap` carry a stated handicap. Do not rank all
+six in one column without that footnote.
+
+---
+
+
 ## Corrections
 
 ### C-09 · Two notebooks numbered 02, teaching two incompatible contracts
