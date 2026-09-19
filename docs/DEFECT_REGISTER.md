@@ -382,7 +382,7 @@ Both are held out of training and reported separately from the headline `test`.
 | L-3 | **Snaring is silent** | A major Tsavo poaching method with no acoustic signature. Physics, not data. |
 | L-4 | **Vietnam n = 87** | The rest of the archive is Belize audio duplicated in. Report the bootstrap interval every time. |
 | L-5 | **`chainsaw` test ceiling is 83 clips** | 535 of 618 are 8 kHz Rodopi, train-only under D-03. After the split fix, test is **25**. |
-| L-6 | **`animal_distress` is one species, one site** | 292 clips, Amboseli elephants plus Xeno-Canto alarm calls. Report separately, never pooled. |
+| L-6 | **`animal_distress` is thin, and its elephant half is one site** | 292 clips: **207 Xeno-Canto alarm calls across 113 species** plus 85 Amboseli elephant clips. *Corrected 2026-09-19 — previously written as "one species, one site", which describes only the elephant 29%.* The bird half is genuinely diverse; the elephant half is one site. Report per source, never pooled. |
 | L-7 | **Padding is 78.5% `gunshot`** | Skewed, but C-05 tested it: the `silence_ratio` lift survives at +6.2% on clips that were never padded, so it is genuine temporal structure. Declare the skew. |
 
 ### What each limitation costs, in objectives
