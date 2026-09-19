@@ -171,6 +171,23 @@ acoustic:
                                   # significant difference"
     select_on: calib              # pick the winning config HERE
     report_on: test               # touch the test split ONCE, at the end
+    # L-5: `chainsaw` has 25 clips in the reported test split -- one seventh of
+    # any 7-class macro-average, computed from 25 samples. Its interval is wide
+    # enough to hand the ablation a false winner among 15 arms. So:
+    #   * report EVERY metric per class, never only the macro mean;
+    #   * attach a bootstrap interval to every per-class figure;
+    #   * rank arms only on classes whose test set can support a ranking, and
+    #     name which ones and why in the write-up.
+    # The thin classes are still reported in full -- they are excluded from
+    # ARM RANKING, not from results.
+    report_per_class: true
+    rank_arms_on: [gunshot, human_voice, animal_normal, ambience]
+    rank_arms_excluded: [chainsaw, vehicle, animal_distress]
+    rank_exclusion_reason: >
+      test sets of 25, 47 and 44 clips. Reported in full, with bootstrap
+      intervals, but too small to order 15 arms without the ranking being
+      driven by noise rather than by the backbones.
+
     report_metrics: [pr_auc, precision_at_fixed_recall, false_alarms_per_sensor_day,
                      ece, inference_ms_per_clip, model_size_mb]
     # Compute cost is a first-class result, not a footnote: on a battery-powered

@@ -16,25 +16,30 @@ outputs, not retyped from memory.
 >   allocation (**D-29**).
 >
 > ```
-> split            train  calib  test  test_crossdomain
-> ambience          1620    206   206               460
-> animal_distress    204     44    44                 0
-> animal_normal     1747    375   375                 0
-> chainsaw           568     25    25                 0
-> gunshot           1869    271   271                87      <- was 0 calib, 0 test
-> human_voice       1751    374   374                 0
-> vehicle            218     47    47                 0
+> split            train  calib  test  test_bandlimited  test_crossdomain
+> cls                                                                    
+> ambience          1489    206   206               131               460
+> animal_distress    204     44    44                 0                 0
+> animal_normal     1747    375   375                 0                 0
+> chainsaw           425     25    25               143                 0
+> gunshot           1748    271   271               121                87
+> human_voice       1751    374   374                 0                 0
+> vehicle            218     47    47                 0                 0
 > ```
 >
 > `gunshot` went from **0 calibration clips to 271**. Every class clears a
 > floor of 25, and the assertion enforcing it was verified to *fail* against
 > both original bugs.
 >
-> **Known and open, not blocking — see `docs/DEFECT_REGISTER.md`:**
-> **DEF-9** the reported test split contains **no band-limited audio at all**
-> (D-03 working correctly), so every number is measured on cleaner audio than
-> an AudioMoth produces; **DEF-10** `chainsaw`'s 25 test clips are all ESC-50.
-> Both close with a fourth split, `test_bandlimited`.
+> **DEF-9 and DEF-10 are now closed too (D-31).** `test_bandlimited` holds
+> **395 clips** of 8 kHz AudioMoth audio — Katsis gunshots, Rodopi chainsaws —
+> never trained on and reported separately. `chainsaw` gains **143
+> field-recorded test clips** where it had none, and the gap between reported
+> and deployment-realistic performance becomes a measured number.
+>
+> **Five splits, three of them reported separately:** `test` is the headline,
+> D-03-clean; `test_crossdomain` is cross-**region** (D-24); `test_bandlimited`
+> is cross-**quality** (D-31). Never pool them.
 
 **Status:** complete and verified. 71 cells, **37/37 code cells executed, zero errors**, leakage assertions and the new per-class floor assertion passing, fresh-process readback passing. Last verified 2026-09-19, commit `12d9c57`.
 

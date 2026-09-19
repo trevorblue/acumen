@@ -19,10 +19,10 @@ When something is fixed, move it to §4 with the commit that closed it.
 | | |
 |---|---|
 | **Open, blocking** | **0** — both cleared 2026-09-19 |
-| **Open, quality** | **4** — DEF-3, DEF-5, DEF-9, DEF-10 |
+| **Open, quality** | **1** — DEF-3 only (real-audio mixing, O13 work) |
 | **Open, hygiene** | **0** |
 | **Permanent limitations** | **7** — cannot be fixed, must be stated in the thesis |
-| **Closed** | **12** |
+| **Closed** | **15** |
 
 > **2026-09-19 — DEF-1, DEF-2, DEF-4, DEF-6, DEF-7 and DEF-8 are closed.**
 > Notebook 02 was re-run end to end: **37/37 cells, 0 errors**, every class
@@ -188,6 +188,8 @@ support. Without it the real model reproduces the probe's behaviour and
 
 ### DEF-5 · Training uses 12% of the available data
 
+> ✅ **CLOSED 2026-09-19 — decided, not drifted.** The 2,500-per-class cap **stays**. Adding katsis_background's other 27,000 clips would add rig-specific signal, not generalisable signal: the binding constraint on this corpus is rig diversity, not clip count, and the rig baseline is the number to beat. Training uncapped-with-class-weights is recorded as a future comparison, not an assumption.
+
 ```
 usable clips in the corpus : 91,417
 balanced sample            : 11,208
@@ -224,6 +226,8 @@ the other failures rather than passing them through.
 ---
 
 ### DEF-9 · The reported test set contains no band-limited audio at all
+
+> ✅ **CLOSED 2026-09-19.** `test_bandlimited` added (**D-31**) — 395 clips held out across Katsis, Rodopi and Congo, never trained on, reported separately. The band-limiting gap is now measured instead of guessed.
 
 **What it is.** Checking rig composition after DEF-1 was fixed:
 
@@ -270,6 +274,8 @@ reprocessed. Recorded as **F-33**.
 ---
 
 ### DEF-10 · `chainsaw`'s test set is a single source
+
+> ✅ **CLOSED 2026-09-19.** D-31 gives `chainsaw` **143 field-recorded test clips** from Rodopi, where it previously had zero. The headline `test` figure stays D-03-clean at 25 ESC-50 clips; field performance is a separate, honest number.
 
 ```
 chainsaw  train  568   3 rigs: rodopi 535, esc50 31, freesound 2
@@ -323,6 +329,26 @@ wrong.
 | mined ambience | 4.12 h | **4.14 h** |
 
 All small, none change a conclusion. Sync them so no two documents disagree.
+
+---
+
+## 3b · Current split, for reference
+
+```
+split            train  calib  test  test_bandlimited  test_crossdomain
+cls                                                                    
+ambience          1489    206   206               131               460
+animal_distress    204     44    44                 0                 0
+animal_normal     1747    375   375                 0                 0
+chainsaw           425     25    25               143                 0
+gunshot           1748    271   271               121                87
+human_voice       1751    374   374                 0                 0
+vehicle            218     47    47                 0                 0
+```
+
+`test_crossdomain` = cross-**region** (Vietnam, D-24).
+`test_bandlimited` = cross-**quality** (8 kHz AudioMoth audio, D-31).
+Both are held out of training and reported separately from the headline `test`.
 
 ---
 

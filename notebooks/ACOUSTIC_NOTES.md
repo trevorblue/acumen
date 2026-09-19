@@ -3387,6 +3387,112 @@ manifest write was dropped.
 
 ## Corrections
 
+### D-31 · A fifth split, so the band-limiting gap is measured rather than guessed
+
+*2026-09-19* — closes DEF-9 and DEF-10, implements F-33's proposed remedy
+
+---
+
+**The problem F-33 exposed.** D-03 keeps 8 kHz sources out of the reported
+test split, which is correct. Its consequence was never stated: the test split
+then contains **no band-limited audio at all**, while the deployment target is
+an AudioMoth — which is exactly what Katsis and Rodopi are.
+
+```
+rig                  train  calib   test
+katsis_audiomoth      1064      0      0
+rodopi_aru             729      0      0
+swahili_callcenter       6      0      0
+congo_elp                1      0      0
+                      ----
+                      1800   = exactly the band-limited count
+```
+
+Every number was measured on audio cleaner than the field will ever deliver,
+and the size of that gap was **unknown**.
+
+---
+
+**Decision: a fifth split, `test_bandlimited`.**
+
+This follows D-24's precedent exactly. D-24 met two correct rules colliding on
+the same clips (D-03 says band-limited is train-only; D-15 says Vietnam is the
+cross-region test) and resolved it by **adding a split rather than bending a
+rule**. The same move applies here.
+
+| Split | Holds | Answers |
+|---|---|---|
+| `test` | full-band audio only | the headline number, D-03-clean |
+| `test_crossdomain` | Vietnamese 8 kHz | cross-**region** transfer (D-15) |
+| **`test_bandlimited`** | **held-out Katsis + Rodopi** | **cross-*quality* transfer** |
+
+**Parameters:** 20% of the band-limited pool, floor of 25 per class, allocated
+by the same rarest-class-first grouped algorithm as D-29, and only for classes
+with at least 50 band-limited clips — `human_voice` has 6 (the
+`swahili_callcenter` clips) and is excluded as too thin to measure anything.
+
+---
+
+**What it buys.**
+
+1. **The headline figure is unchanged and still D-03-clean.** Nothing about
+   the reported test split moves.
+2. **The deployment-realistic figure gets measured.** *"Performance degrades
+   by X on 8 kHz audio"* becomes a result rather than a caveat — and it is a
+   directly useful number for anyone planning a real deployment.
+3. **`chainsaw` gains a field-recorded test set (DEF-10).** Its reported test
+   set is 25 ESC-50 clips, all curated and close-range, because Rodopi — the
+   only genuine *field* chainsaw source — is 8 kHz and train-only. Rodopi
+   clips in `test_bandlimited` are the only way to check whether the 535
+   training clips taught anything that transfers to a chainsaw heard across a
+   forest, which is the deployment condition and the reason Rodopi was
+   acquired (F-27, D-22).
+4. **Rodopi has only 8 recordings**, so holding some out is a genuine
+   leave-one-session-out for `chainsaw` rather than a random slice.
+
+---
+
+**Also implemented in the same pass.**
+
+**D-05 becomes conditional, and is honoured where it is achievable.** Within
+each rig, recordings that carry a real capture date are ordered latest-first,
+so later sessions are claimed for calib/test; rigs with no dates fall back to
+a seeded shuffle. Measured coverage:
+
+```
+ddd_luhya    100%        katsis        0%
+vietnam      100%        kaggle        0%
+rodopi_aru   100%        esc50         0%
+congo_elp    100%        gbif_tsavo    0%     -> 18% of clips overall
+```
+
+The ranking is **per rig, never global**. A global date sort would hand
+calib/test to the dated rigs and skew their composition — trading one
+selection bias for another.
+
+**The proxy check is now a standing assertion.** DEF-1's root cause was that
+mtime was adopted as a stand-in for capture time with the limitation *stated
+and never measured*. Section 6.1 now runs the one line that would have exposed
+it:
+
+```python
+q = pd.crosstab(pd.qcut(split_df.mtime.rank(method="first"), 4, labels=False),
+                split_df.cls)
+purity = (q.max(axis=1) / q.sum(axis=1)).max()
+```
+
+If mtime quartiles are near-pure single classes, mtime encodes class, and
+anything sorted by it is sorted by class. The check prints that number every
+run, so the reason mtime is provenance-only stays visible instead of living in
+a comment nobody re-reads.
+
+> **A rule is not validated by being right.** D-03, D-05 and D-21 were each
+> correct in isolation and each had an unstated consequence. Correctness is
+> not the same as knowing what a rule does to the data — and the difference
+> is usually one line of measurement.
+
+---
+
 ### C-09 · Two notebooks numbered 02, teaching two incompatible contracts
 
 *2026-09-19* — spotted by the user, not by the audit script
