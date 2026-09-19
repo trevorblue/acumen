@@ -15,10 +15,13 @@ Every dataset ever considered, tagged by role:
 | Katsis background audio | CORE | 28,195 negative/background clips | Public — downloaded, verified |
 | Nieves-Acaron multi-firearm | CORE | 2,150 files, firearm variety | Public — downloaded, verified |
 | Kaggle gunshot set | CORE | 2 datasets, 58 gun types + general | Public — downloaded, verified |
-| Vietnam gunshot (cross-region) | CANDIDATE | 6,801 files, cross-region generalization | Public (Zenodo) — downloaded, verified |
-| ESC-50 | CORE | Vehicles, chainsaws, environmental sounds | Public — downloaded, verified |
-| Mozilla Common Voice (Swahili) | CORE | Human voice (authorised vs. intruder) | Account-gated, not downloaded — substituted below |
-| Swahili call-center audio | CANDIDATE | Human-voice substitute for Common Voice | Public — downloaded, verified |
+| Vietnam gunshot (cross-region) | CANDIDATE | 4,365 files, of which **only 87 are usable** — the rest is Katsis/Belize contamination (F-13). Held out as `test_crossdomain` (D-24) | Public (Zenodo) — downloaded, verified |
+| ESC-50 | CORE | Vehicles, chainsaws, environmental sounds (decoded from Parquet, streamed — F-20) | Public — downloaded, verified |
+| **Rodopi chainsaw events** (Zenodo 5824433) | CORE | 8 long field recordings, 535 TextGrid-annotated chainsaw onsets → **618 chainsaw clips on 3 rigs**. 8 kHz, so band-limited/train-only (D-03) | Public (CC-BY-4.0) — downloaded, MD5-verified |
+| ~~Mozilla Common Voice (Swahili)~~ | **DELISTED** | — | **Withdrawn from Mozilla Data Collective between 2026-09-14 and 15 (F-24). Not recoverable. Replaced by Luhya (D-19)** |
+| **DDD_KenyaLuhya_ASR** | CORE | **24,736 files, 67 speakers, 8 dialects**, gender/age-labelled. Makes leave-one-speaker-out possible | Public (CC-BY-4.0) — downloaded, verified |
+| Kenyan Swahili read speech | CANDIDATE | 4,697 files but **one anonymous male speaker** — full-band, kept as a second rig only | Public — downloaded, verified |
+| Swahili call-center audio | CANDIDATE | 6 files, 8 kHz telephone band — retained solely as a third `human_voice` rig | Public — downloaded, verified |
 | Macaulay Library | CORE | Wildlife audio, many species | **Dead end** — no bulk audio API (key obtained is eBird-only); Xeno-Canto covers this ground |
 | Xeno-Canto (Kenya, 769 species) | CORE | Bulk bird/animal calls, East African species | Public API — 9,065/9,073 downloaded, verified |
 | Xeno-Canto alarm calls | CORE | 207 alarm-call recordings (found within existing pull) | Public API — verified |

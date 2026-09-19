@@ -43,8 +43,14 @@ into a methodological position.
 
 ## The base-rate problem (why accuracy is the wrong target)
 
-Gunshot training data is **abundant** — roughly 18,700 real recordings
-(Katsis 7,787 + Vietnam 6,801 + Nieves-Acaron 2,150 + Kaggle ~2,000).
+Gunshot training data is **abundant** — roughly 12,200 real recordings
+(Katsis 7,787 + Nieves-Acaron 2,148 + Kaggle 2,301), across 4 independent rigs.
+
+> **Corrected 2026-09-19.** This previously read *"roughly 18,700"* by counting
+> Vietnam as 6,801 files. Vietnam holds 4,365 files of which **only 87 are
+> usable** — the remainder is Katsis/Belize contamination (F-13), so counting
+> them would have double-counted Katsis. The 87 are held out entirely as
+> `test_crossdomain` (D-24) and are not training data at all.
 **Rarity does not affect training at all.** It bites at deployment:
 
 ```

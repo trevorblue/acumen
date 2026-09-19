@@ -1,14 +1,37 @@
-"""Phase 2 — R3 ablation: how should the two acoustic backbones be combined?
+"""Phase 2 — R3 ablation: which acoustic backbone(s), and combined how?
 
 Converts an assumed design choice into a measured finding. See
-`notebooks/ACOUSTIC_NOTES.md` D-11 and D-12 for the reasoning, and
-`config.yaml: acoustic.ablation` for the configuration this reads.
+`notebooks/ACOUSTIC_NOTES.md` D-11, D-12 and D-25/D-26 for the reasoning, and
+`config.yaml: acoustic.ablation` for the configuration this reads. That file
+is authoritative for the arm list; the groups below explain *why* each exists.
 
-WHY SIX CONFIGS AND NOT THREE
------------------------------
-The original contract compared YAMNet-only, BirdNET-only and "both fused",
-but never said *how* "fused" worked. There are three distinct ways to combine
-two backbones and they are not equivalent, so all of them are measured:
+O7 ASKS A TWO-BACKBONE QUESTION; THIS ANSWERS A WIDER ONE
+---------------------------------------------------------
+O7 as written in ROADMAP.md is "does the dual-backbone design beat either
+single backbone" -- a six-arm question about YAMNet and BirdNET. The arm list
+grew to fifteen because the original two were chosen before the AudioSet
+leaderboard was checked, and both sit near its bottom (YAMNet ~0.306 mAP,
+BirdNET bioacoustic-only) while frozen embeddings make extra arms nearly free.
+
+    Group A (6)   yamnet/birdnet alone + 4 fusion strategies   <- O7 proper
+    Group B (1)   raw_spectrogram_baseline (D-20)              <- is ANY
+                                                                  pretrained
+                                                                  backbone
+                                                                  earning its
+                                                                  place?
+    Group C (4)   perch_v2, beats_bio and pairings             <- stronger
+    Group D (4)   clap (zero-shot), panns_cnn14 and pairings      alternatives
+
+**Report A as O7's answer.** B, C and D are a separate contribution --
+"the conventional YAMNet+BirdNET pairing is not the best available choice" --
+and must be written up as such, not folded into O7 to make its result look
+stronger. Conflating them is the failure mode an examiner will find: an
+objective answered with a different experiment than the one it specifies.
+
+WHY THE FUSION STRATEGIES ARE SEPARATE ARMS
+-------------------------------------------
+The original contract said "both fused" but never said *how*, and the ways to
+combine two backbones are not equivalent:
 
     yamnet_only     1024-d  ->  head                     general-audio baseline
     birdnet_only    1024-d  ->  head                     bioacoustic baseline
@@ -28,21 +51,32 @@ WHY THIS IS CHEAP
 -----------------
 The backbones are FROZEN. Embeddings are therefore computed once over the
 whole corpus and cached to disk; each config then trains only a small head,
-which takes seconds. Six configs cost barely more than three.
+which takes seconds.
 
-    expensive, once :  N clips x 2 backbones -> cached N x 1024 arrays
+    expensive, once :  N clips x 6 backbones -> cached N x D arrays
     cheap, many times: cached arrays -> small head -> scores
+
+The embedding pass reads `config.yaml: acoustic.backbones`, which MUST remain
+a superset of every `backbones:` list in `acoustic.ablation.configs`. It was
+not, for a while: four backbones were named by arms and absent from that key,
+which would have failed 8 of 15 arms at run time (C-07).
 
 PROTOCOL — the part that keeps the result honest
 ------------------------------------------------
-Training six configs, reading test accuracy, and reporting the best is
-selection on the test set, and it biases the headline number upward.
+Training fifteen configs, reading test accuracy, and reporting the best is
+selection on the test set, and it biases the headline number upward. Fifteen
+arms makes this worse than six, not better: more arms means more chances for
+one to win on noise alone.
 
     1. train every config on          TRAIN
     2. choose the winner on           CALIB      <- selection happens here
     3. report the winner once on      TEST       <- touched once, at the end
-    4. repeat across seeds; if configs differ by less than seed variance,
+    4. repeat across 5 seeds; if configs differ by less than seed variance,
        report "no significant difference", never a winner
+
+With 15 arms, step 4 is not optional. Report the full 15-row table with
+per-seed spread, not just the winner -- a winner quoted alone from 15 arms is
+a number an examiner is right to distrust.
 
 A negative result is still a result: if no fused config beats the better
 single backbone, that is reported as the finding.
@@ -60,16 +94,31 @@ def compute_embeddings(records: list[dict], backbone: str, cache_dir: str) -> st
     """Run a frozen backbone over every record once and cache the result.
 
     Returns the path to the cached array. Subsequent ablation runs read this
-    rather than recomputing, which is what makes testing six configs cheap.
+    rather than recomputing, which is what makes testing fifteen configs cheap.
 
-    `backbone` is one of "yamnet" / "birdnet" for six of the seven configs.
-    The seventh, `raw_spectrogram_baseline` (D-20), passes an empty
-    `backbones: []` and has no pretrained model to embed with -- this
-    function is not called for it. That config instead computes a fixed-size
-    log-mel spectrogram directly from the audio (e.g. via
-    `librosa.feature.melspectrogram`), cached the same way, so `train_head`
-    below can stay backbone-agnostic. Not yet implemented; flagged here so it
-    is not silently skipped when this file moves past NotImplementedError.
+    `backbone` is any key of `config.yaml: acoustic.backbone_inputs` --
+    yamnet, birdnet, perch_v2, beats_bio, clap, panns_cnn14 -- each of which
+    declares its own expected sample rate, window length and embedding width.
+    Do NOT assume 16 kHz / 3 s / 1024-d: the arms differ on all three, and
+    reading the per-backbone spec is what keeps that from silently truncating.
+
+    Two arms need special handling and must not be silently skipped:
+
+    - `raw_spectrogram_baseline` (D-20) passes an empty `backbones: []` and
+      has no pretrained model -- this function is not called for it. It
+      computes a fixed-size log-mel spectrogram directly from the audio (e.g.
+      `librosa.feature.melspectrogram`), cached the same way, so `train_head`
+      stays backbone-agnostic.
+    - `clap_zeroshot` has NO trained head at all. CLAP scores a clip by
+      cosine similarity against the seven text prompts in
+      `acoustic.open_world.clap_zero_shot.prompts` -- one per class, all seven
+      required, or the arm cannot produce an output comparable to the other
+      fourteen (C-07). It therefore skips `train_head` entirely and is
+      unaffected by `seed`, so its per-seed variance is zero by construction;
+      say so in the write-up rather than reporting it as a stable arm.
+
+    Neither is implemented yet; flagged here so they are not lost when this
+    file moves past NotImplementedError.
     """
     raise NotImplementedError
 

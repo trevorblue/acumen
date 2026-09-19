@@ -204,17 +204,24 @@ for. Re-labelled (D-21) they become:
 | `esc50_chainsaw` | 80 | `chainsaw` + `hand_saw`, 6.7 min |
 | `freesound_ambience` (subset) | 3 | `Chain Saw and Tree Fall`, `Chainsaw ambience`, `Toy Chainsaw` (F-26) |
 
-**Status: the weakest class, and the only one where more data would genuinely
-help.**
+> **RESOLVED 2026-09-19.** The optional download recommended below was taken.
+> **Zenodo 5824433 (Rodopi)** added 8 long field recordings with 535
+> TextGrid-annotated onsets, expanded into windows under D-22:
+> **`chainsaw` is now 618 files across 3 rigs, and D-13 runs for it.**
+> The table below is the pre-acquisition state, kept for the record.
 
-83 files is thin. Promoting the 3 freesound files (D-21) gives a nominal second
-rig, but one of them is a **toy** chainsaw and should probably be dropped —
-leaving 2.
+83 files was thin. Promoting the 3 freesound files (D-21) gave a nominal second
+rig, but one of them is a **toy** chainsaw and was dropped — leaving 2.
 
-**This is the single best candidate for an optional extra download.** Freesound
-has a substantial chainsaw/logging category under CC0. Not blocking, but it
-would convert `chainsaw` from "detectable but unprovable" to a class that can
-support leave-one-source-out.
+**This was the single best candidate for an optional extra download**, and it is
+the one gap on this page that a download actually closed. The Rodopi recordings
+are field audio — a chainsaw heard across a forest through vegetation, not
+ESC-50's close-range studio clips — which is the deployment condition.
+
+> **Residual caveat:** Rodopi is **8 kHz**, so under D-03 it is train-only and
+> never appears in reported test numbers. `chainsaw` test performance still
+> rests on ESC-50 plus 2 freesound clips. The class is no longer unprovable,
+> but it remains the thinnest of the seven **at test time**.
 
 ---
 
@@ -235,13 +242,16 @@ is the blueprint's answer to "what is normal": *"The normal Tsavo soundscape at
 
 ### Nothing that must be downloaded.
 
-| Gap | Fix | Download? |
-|---|---|---|
-| `animal_distress` unlabelled | parse elephantvoices JSON (D-09) | ❌ no |
-| `ambience` not Tsavo | mine GBIF/Xeno-Canto silence gaps (D-08) | ❌ no |
-| `vehicle` single-source | re-label 234 freesound files (D-21) | ❌ no |
-| Luhya not usable yet | extract the 13.9 GB archive | ❌ already downloaded |
-| `chainsaw` thin (83 files) | **optional** second source from Freesound | ⚠️ optional |
+**All five gaps below were closed by notebook 02 on 2026-09-19.** Kept with
+outcomes so the fix for each is traceable.
+
+| Gap | Fix | Download? | Outcome |
+|---|---|---|---|
+| `animal_distress` unlabelled | parse elephantvoices JSON (D-09) | ❌ no | ✅ **292 files, 2 rigs** |
+| `ambience` not Tsavo | mine GBIF/Xeno-Canto silence gaps (D-08) | ❌ no | ⚠️ **4.12 h mined** — real, but ~20% of the 20–50 h minimum. **Still a stated limitation** |
+| `vehicle` single-source | re-label 234 freesound files (D-21) | ❌ no | ✅ **314 files, 2 rigs** |
+| Luhya not usable yet | extract the 13.9 GB archive | ❌ already downloaded | ✅ **extracted, 29,468 `human_voice` files** |
+| `chainsaw` thin (83 files) | ~~optional~~ second source from Freesound | ✅ **taken** | ✅ **618 files, 3 rigs** via Zenodo 5824433, not Freesound |
 
 ### Structural limits that no download fixes
 

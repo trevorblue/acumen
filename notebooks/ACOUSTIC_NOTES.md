@@ -402,8 +402,19 @@ bytes rather than trusting the extension. Only this one source was affected
 
 ---
 
-### F-13 · The Vietnam corpus has 690 gunshots, not 6,762, and part of it is Belize
+### F-13 · The Vietnam corpus has 690 gunshots, not 6,762 — and only 87 are usable
 *2026-09-14* — materially changes the R1 cross-region experiment
+
+> **Two numbers live in this entry. Do not confuse them.**
+>
+> | Number | Meaning | When to quote it |
+> |---:|---|---|
+> | **690** | every gunshot in the archive, across all three subsets | when describing what the download contains |
+> | **87** | gunshots in the one subset free of Belize contamination | **everywhere else — this is the usable figure** |
+>
+> The other 603 sit in `imagesvietnam_belize_clips`, which mixes Vietnam and
+> Belize by its own name, so they cannot test Belize→Vietnam transfer. Every
+> other document in this project quotes **87**, and that is correct.
 
 After removing the junk, the corpus turns out to be pre-split and pre-labelled,
 with the labels held in folder names:
@@ -441,7 +452,17 @@ and 642 noise.**
   D-05 (chronological, calibration held out). Do not silently inherit theirs;
   decide deliberately and record which is used.
 
-**Status:** open. R1's design needs revisiting with n=87 in mind.
+**Status: closed 2026-09-19 by D-24.** The 87 clean gunshots plus their 642
+noise clips are isolated as a third split, `test_crossdomain`, which no
+training or calibration touches. `config.yaml` sets
+`cross_domain.ci_method: bootstrap` with 2,000 resamples, so the finding is
+reported as an interval rather than a point estimate, as this entry required.
+
+> **The n=87 consequence was propagated 2026-09-19 (C-07).** The Findings
+> Convergence Report had called cross-region transfer *"the cleanest standalone
+> publishable unit"* on the strength of 6,801 files. That claim now carries the
+> correction: it rests on **n=87**, the interval must be quoted with it, and it
+> is supporting evidence rather than a headline.
 
 ---
 
@@ -2920,7 +2941,170 @@ pattern C-04 and C-06 both came from.
 ---
 
 
+### D-27 · The 15-arm ablation answers two questions, and must be reported as two
+
+*2026-09-19* — a scope decision, forced by the audit in C-07
+
+---
+
+**The problem.** O7 in `ROADMAP.md` reads:
+
+> *Quantify by ablation whether the **dual-backbone** acoustic design beats
+> **either single backbone**.*
+
+That is a question about **two** backbones and has a six-arm answer. The
+ablation now has **fifteen arms across six backbones**, because D-25 and D-26
+added Perch 2.0, BEATs-bio, CLAP and PANNs after the AudioSet leaderboard
+showed the original pairing sitting near its bottom.
+
+**Fifteen arms is more work, not a better answer to O7.** An objective is a
+promise about what will be measured. Reporting a 15-arm table under O7 answers
+a question the objective did not ask, and an examiner who reads the objective
+and then the results table will notice the mismatch before anything else on
+the page.
+
+**Decision: report the arms as two separate results.**
+
+| | Arms | Answers | Written up as |
+|---|---|---|---|
+| **Result A** | `yamnet_only`, `birdnet_only`, `early_concat`, `late_mean`, `late_learned`, `per_class` | **O7 exactly as written** — does fusing the two chosen backbones beat either alone, and does *how* they fuse matter | O7's result |
+| **Result B** | `raw_spectrogram_baseline`, `perch_only`, `beats_only`, `perch_birdnet`, `yamnet_perch`, `clap_zeroshot`, `panns_only`, `yamnet_clap`, `panns_birdnet` | **was the backbone choice itself right** — and does any pretrained backbone beat a plain spectrogram | a separate contribution, its own subsection |
+
+**Why this is the stronger write-up, not the more modest one.**
+
+Result B is the more interesting finding *if* it goes against the design —
+"the conventional YAMNet+BirdNET pairing, which much of the conservation
+acoustics literature reaches for by default, is not the best available choice"
+is a publishable sentence. Folding it into O7 hides it. Keeping it separate
+gives the thesis **two** findings where merging gives one blurred one.
+
+And `raw_spectrogram_baseline` (D-20) belongs in B, not A, for a reason worth
+stating: it asks whether **any** pretrained backbone earns its place. If a
+plain log-mel spectrogram matches them, that is a finding about the whole
+design, and it should not be buried inside a comparison between two of them.
+
+> **The failure this avoids.** The natural move — run fifteen arms, report the
+> best one, call it O7's answer — is selection over fifteen candidates
+> presented as a two-way comparison. It inflates the headline number twice
+> over: once by picking a winner from fifteen, and once by attributing that
+> winner to an objective that specified six.
+
+**Protocol consequences, both already in `config.yaml`:**
+
+- Selection happens on `calib`, `test` is touched once (`select_on: calib`,
+  `report_on: test`). With 15 arms this stops being hygiene and becomes load-bearing.
+- **5 seeds**, and the full table reported with per-seed spread — not just the
+  winner. With 15 arms, the chance that one wins on noise alone is no longer
+  small, and a winner quoted without its spread is a number an examiner is
+  right to distrust.
+- `clap_zeroshot` trains no head and so has **zero seed variance by
+  construction**. State that rather than letting it look like the most stable
+  arm in the table.
+
+---
+
+
 ## Corrections
+
+### C-07 · The config declared six backbones in one key and two in another
+
+*2026-09-19* — found by a cross-document audit, not by running anything
+
+---
+
+After the ablation grew from 6 arms to 15 (D-25, D-26), a sweep over every
+`.md` file and `config.yaml` was run to find claims that had gone stale. It
+found two defects in `config.yaml` itself that **no notebook would have caught,
+because no notebook reads those keys yet.** Both would have surfaced as
+run-time failures in notebook 03.
+
+---
+
+**1. Four backbones were named by arms and absent from the list that builds
+them.**
+
+```
+acoustic.backbones        : [yamnet, birdnet]
+arms reference            : yamnet, birdnet, perch_v2, beats_bio, clap, panns_cnn14
+>>> referenced but not declared: beats_bio, clap, panns_cnn14, perch_v2
+```
+
+The embedding pass reads `acoustic.backbones` to decide what to compute.
+**Eight of the fifteen arms name a backbone that key never mentions** —
+`perch_only`, `beats_only`, `perch_birdnet`, `yamnet_perch`, `clap_zeroshot`,
+`panns_only`, `yamnet_clap`, `panns_birdnet`.
+
+What makes this the dangerous kind of bug: the arms were added correctly, the
+per-backbone input specs (`backbone_inputs`) were added correctly, and
+`config.yaml` parses without complaint. **Three of the four places were
+updated and the fourth was not.** A schema check passes; only a
+cross-reference between two keys catches it.
+
+**Fixed:** `acoustic.backbones` now lists all six, with a comment stating the
+invariant — *this key must remain a superset of every arm's `backbones:` list*.
+
+---
+
+**2. The CLAP zero-shot arm had five prompts for seven classes.**
+
+```
+classes (7) : gunshot vehicle chainsaw human_voice animal_distress animal_normal ambience
+prompts (5) : "a gunshot" "a chainsaw" "a vehicle engine" "people talking"
+              "an animal in distress"
+>>> no prompt: animal_normal, ambience
+```
+
+CLAP classifies by cosine similarity against text prompts, so **its class list
+*is* its prompt list.** With five prompts it emits a 5-way score and cannot
+produce the 7-class output that `pr_auc` and `ece` compare across the other
+fourteen arms. The arm would have run, produced numbers, and those numbers
+would have been incomparable — the worst outcome, because nothing fails.
+
+Worse for the thesis specifically: the two missing prompts are **both of the
+non-threat classes.** Without them the arm has no way to say *"nothing
+threatening here"* — every clip would be forced onto a threat label. That is
+the opposite of what the system is for.
+
+**Fixed:** prompts are now a `class: prompt` mapping, all seven present, so a
+missing one is visible as a missing key rather than a short list.
+
+> **The general point.** Both defects are the same shape as C-06 (`config.yaml`
+> never parsed) and C-04 (remedies recorded as done while absent from code):
+> **configuration that nothing reads yet is configuration nothing validates.**
+> The gap between "written in the config" and "exercised by code" is where
+> these live, and it is widest exactly when a section has just been extended.
+
+**Added a standing check.** Five invariants now verify from `config.yaml`
+alone, with no model and no audio:
+
+| Invariant | Status |
+|---|---|
+| every arm's backbone is declared in `acoustic.backbones` | PASS |
+| every declared backbone has a `backbone_inputs` spec | PASS |
+| CLAP has one prompt per class (7/7) | PASS |
+| `threat_map` covers every class | PASS |
+| `risk_classes` is a subset of `classes` | PASS |
+
+---
+
+**Stale claims found in the same sweep, now corrected:**
+
+| File | Claim | Reality |
+|---|---|---|
+| `docs/DATA_SOURCES.md` | Vietnam "6,801 files" | 4,365 held, **87 usable** (F-13) |
+| `docs/DATA_SOURCES.md` | Common Voice "account-gated, not downloaded" | **delisted** and unrecoverable (F-24) |
+| `docs/DATA_SOURCES.md` | Luhya and Rodopi absent entirely | both acquired, both now listed |
+| `docs/DECISIONS_LOG.md` | "D-13 cannot be run for them" | runs for **all 7 classes** |
+| `notebooks/DATASET_INVENTORY.md` | chainsaw "the single best candidate for an optional download" | download taken, 618 files / 3 rigs |
+| `notebooks/NOTEBOOK_01_HANDOFF.md` | "D-13 **cannot run**"; "46 entries" | runs; 64 entries |
+| `acoustic/ablation.py` | "WHY SIX CONFIGS AND NOT THREE" | fifteen configs |
+
+**One scope problem, not a stale figure — see D-27.** O7 in `ROADMAP.md` asks
+a *two-backbone* question. The ablation now runs fifteen arms across six
+backbones, which is a wider question. Answering O7 with the 15-arm table would
+be answering a different experiment than the objective specifies.
+
+---
 
 ### C-06 · `config.yaml` never parsed — for the entire project
 

@@ -83,6 +83,23 @@ cannot be run for them. This is enough to stop claiming the classes are
 undetectable and **not** enough to claim they are well supported. Report them
 separately, never pooled into a headline accuracy.
 
+> **⚠ SUPERSEDED 2026-09-19 — the figures above are the state at 2026-09-15
+> and are kept as history. Do not quote them as current.**
+>
+> | Stated above | Current |
+> |---|---|
+> | `chainsaw` 80 clips, single-source | **618 clips, 3 rigs** (Zenodo 5824433, D-22) |
+> | `vehicle` 80 clips, single-source | **314 clips, 2 rigs** (freesound re-label, D-21) |
+> | D-13 cannot run for them | **D-13 runs for all 7 classes** |
+> | Rig baseline 86.9% | **83.7%** after D-08 ambience mining |
+> | Loudness probe 43.4% | **−0.3% lift** after D-16 normalisation — closed |
+> | Real audio files 64,359 | see `NOTEBOOK_02_HANDOFF.md` |
+>
+> **What survives:** Rodopi is 8 kHz and therefore train-only under D-03, so
+> `chainsaw` remains the thinnest class *at test time*. The instruction to
+> report `vehicle` and `chainsaw` separately, never pooled into a headline
+> accuracy, **still stands.**
+
 **Three process failures worth not repeating (F-20, F-22):**
 
 - Installing `pyarrow` upgraded pandas to 3.0.5, whose `.values` returns numpy

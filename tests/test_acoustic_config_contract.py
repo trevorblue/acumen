@@ -1,0 +1,107 @@
+"""Cross-key invariants inside `config.yaml: acoustic`.
+
+These exist because of C-07 (see `notebooks/ACOUSTIC_NOTES.md`). When the
+ablation grew from 6 arms to 15, three of the four places that needed updating
+were updated and the fourth was not: four backbones were named by arms and
+absent from `acoustic.backbones`, the key the embedding pass reads. The file
+still parsed, every value was individually well-formed, and 8 of 15 arms would
+have failed at run time in notebook 03.
+
+Nothing reads these keys yet, which is exactly the problem -- configuration
+that no code exercises is configuration that nothing validates. These tests
+are that validation, and they need no model, no audio and no GPU.
+"""
+import pathlib
+
+import pytest
+
+yaml = pytest.importorskip("yaml")
+
+CONFIG = pathlib.Path(__file__).resolve().parents[1] / "config.yaml"
+
+
+@pytest.fixture(scope="module")
+def acoustic():
+    with CONFIG.open(encoding="utf-8") as fh:
+        return yaml.safe_load(fh)["acoustic"]
+
+
+def _arm_backbones(acoustic):
+    return {b for arm in acoustic["ablation"]["configs"]
+            for b in (arm.get("backbones") or [])}
+
+
+def test_every_arm_backbone_is_declared(acoustic):
+    """`acoustic.backbones` must be a superset of every arm's backbone list.
+
+    This is the C-07 bug. The embedding pass reads `acoustic.backbones` to
+    decide what to compute; a backbone named by an arm but missing there is an
+    arm that cannot run.
+    """
+    missing = _arm_backbones(acoustic) - set(acoustic["backbones"])
+    assert not missing, (
+        f"arms name backbones absent from acoustic.backbones: {sorted(missing)}"
+    )
+
+
+def test_every_declared_backbone_has_an_input_spec(acoustic):
+    """Each backbone declares its own sample rate, window and embedding width.
+
+    The six are not interchangeable -- assuming 16 kHz / 3 s / 1024-d silently
+    truncates the ones that differ.
+    """
+    missing = set(acoustic["backbones"]) - set(acoustic["backbone_inputs"])
+    assert not missing, f"no backbone_inputs entry for: {sorted(missing)}"
+
+
+def test_clap_has_one_prompt_per_class(acoustic):
+    """CLAP classifies by similarity to text, so its prompt list IS its class list.
+
+    Five prompts for seven classes produced a 5-way score incomparable to the
+    other fourteen arms -- and the two missing prompts were both non-threat
+    classes, leaving the arm no way to say "nothing threatening here".
+    """
+    prompts = acoustic["open_world"]["clap_zero_shot"]["prompts"]
+    assert isinstance(prompts, dict), (
+        "prompts must be a class->prompt mapping, not a bare list: a list "
+        "cannot show which class a missing prompt belongs to"
+    )
+    missing = set(acoustic["classes"]) - set(prompts)
+    assert not missing, f"no CLAP prompt for class: {sorted(missing)}"
+
+
+def test_threat_map_covers_every_class(acoustic):
+    missing = set(acoustic["classes"]) - set(acoustic["threat_map"])
+    assert not missing, f"classes absent from threat_map: {sorted(missing)}"
+
+
+def test_risk_classes_are_real_classes(acoustic):
+    """noisy-OR aggregates over these; a typo here silently drops a threat."""
+    unknown = set(acoustic["risk_classes"]) - set(acoustic["classes"])
+    assert not unknown, f"risk_classes names non-classes: {sorted(unknown)}"
+
+
+def test_head_is_multilabel(acoustic):
+    """D-07: field audio overlaps, so several classes are true at once.
+
+    Softmax would force them to compete and make "a gunshot over wind over
+    birdsong" unrepresentable.
+    """
+    assert acoustic["head_activation"] == "sigmoid"
+    assert acoustic["loss"] == "binary_crossentropy"
+
+
+def test_selection_split_is_not_the_reporting_split(acoustic):
+    """D-27: with 15 arms, selecting on test would inflate the headline twice.
+
+    Once by picking a winner from fifteen, once by reporting that winner on the
+    split it was picked on.
+    """
+    ablation = acoustic["ablation"]
+    assert ablation["select_on"] != ablation["report_on"], (
+        "selection and reporting must use different splits"
+    )
+    assert len(ablation["seeds"]) >= 3, (
+        "with 15 arms, differences smaller than seed variance must be "
+        "detectable, which needs several seeds"
+    )

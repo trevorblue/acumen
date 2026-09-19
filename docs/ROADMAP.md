@@ -46,6 +46,17 @@ contribution and phase so nothing is pursued without a reason to.
 | O5 | Formulate a cost-aware alerting rule weighting missed detections and false alarms by species-specific operational cost | S1 | 5 |
 | O6 | Model the time-decay of alert confidence so stale detections are principled down-weighted | S2 | 5 |
 | O7 | Quantify by ablation whether the dual-backbone acoustic design beats either single backbone | S3 | 2 |
+| O7b | **[ADDED 2026-09-19, D-27]** Quantify whether the *choice* of backbone was right at all — nine further arms covering Perch 2.0, BEATs-bio, CLAP, PANNs, and a no-backbone log-mel baseline | S3 (extends) | 2 |
+
+> **O7 and O7b are reported separately — see D-27.** O7 as written asks a
+> two-backbone question with a six-arm answer. The ablation grew to **15 arms
+> over 6 backbones** (D-25, D-26) after the AudioSet leaderboard showed the
+> original YAMNet+BirdNET pairing near its bottom. Reporting all fifteen under
+> O7 would answer a different experiment than the objective specifies, and
+> would present selection-over-fifteen as a two-way comparison. O7 takes the
+> six-arm table; O7b takes the other nine and is a contribution in its own
+> right — *"the pairing conservation acoustics reaches for by default is not
+> the best available choice"* is a finding, and folding it into O7 hides it.
 | O8 | Measure the effect of alarm propagation (enabled vs disabled) on lead-time distributions | F1 | **9a (core)** |
 | O9 | Evaluate how sensor density and placement affect lead-time curves | F2 | **9a (core)** |
 | O10 | Evaluate how multi-poacher load affects abstention and false-alarm rates | F3 | **9a (core)** |

@@ -14,7 +14,11 @@ paths:
 acoustic:
   sample_rate: 16000
   clip_seconds: 3.0
-  backbones: [yamnet, birdnet]      # R3 ablation runs each alone + both
+  # Every backbone any ablation arm may name. Must stay a superset of the
+  # `backbones:` lists under acoustic.ablation.configs -- the embedding pass
+  # reads THIS key to decide what to compute, so a backbone named by an arm
+  # but absent here is an arm that cannot run (C-07).
+  backbones: [yamnet, birdnet, perch_v2, beats_bio, clap, panns_cnn14]
 
   # Input requirements per backbone. yamnet and birdnet both take the D-01
   # contract directly; perch_v2 does not, and that costs a second cache.
@@ -206,8 +210,19 @@ acoustic:
     clap_zero_shot:
       enabled: true
       model: laion/clap-htsat-unfused
-      prompts: ["a gunshot", "a chainsaw", "a vehicle engine",
-                "people talking", "an animal in distress"]
+      # One prompt per class, in acoustic.classes order. All seven are needed:
+      # clap_zeroshot is scored as an ablation arm against the other fourteen,
+      # and a 5-prompt head cannot produce the 7-class output those metrics
+      # compare (C-07). The two "normal" prompts are what let the arm say
+      # "nothing threatening here" rather than forcing a threat label.
+      prompts:
+        gunshot:         "a gunshot"
+        vehicle:         "a vehicle engine"
+        chainsaw:        "a chainsaw"
+        human_voice:     "people talking"
+        animal_distress: "an animal in distress"
+        animal_normal:   "a bird or animal calling calmly"
+        ambience:        "quiet outdoor background noise, wind and insects"
 
 spatial:
   grid_resolution_m: 500            # RESEARCH CHOICE — confirm before Phase 3

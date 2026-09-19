@@ -183,7 +183,7 @@ Other environment facts that cost time to discover:
 
 | Limitation | Detail |
 |---|---|
-| `vehicle`, `chainsaw` are thin | 80 clips ≈ 6.7 min each, **single-source**, so leave-one-source-out (D-13) **cannot run** for them. Report separately, never pooled. |
+| ~~`vehicle`, `chainsaw` are thin~~ | **Superseded — see the table at the top of this file.** `chainsaw` is now 618 files on 3 rigs and `vehicle` 314 on 2, so **D-13 runs for all 7 classes**. What survives: Rodopi is 8 kHz and train-only (D-03), so `chainsaw` is still the thinnest class *at test time*. Report separately, never pooled. |
 | `human_voice` is one speaker | Kenyan Swahili corpus is a single anonymous male. Fixes bandwidth and sample size, risks teaching *one voice*. Luhya corpus (D-19) pending. |
 | `ambience` is not Tsavo | ~90% Belize rainforest + global Freesound + one Congo file. D-08 mines real Tsavo background from GBIF gaps. |
 | Only four feature families probed | bandwidth, loudness, duration/silence/DC/flatness. Others untested — **absence of evidence is not evidence of absence** (F-19's lesson). |
@@ -197,7 +197,7 @@ Other environment facts that cost time to discover:
 
 | What | Where |
 |---|---|
-| Full findings and decisions (46 entries) | `notebooks/ACOUSTIC_NOTES.md` |
+| Full findings and decisions (64 entries) | `notebooks/ACOUSTIC_NOTES.md` |
 | Machine-readable results | `outputs/eda/acoustic_eda_findings.json` |
 | Per-source inventory / properties | `outputs/eda/acoustic_inventory.csv`, `acoustic_properties.csv` |
 | Methodology narrative | `docs/DECISIONS_LOG.md` |

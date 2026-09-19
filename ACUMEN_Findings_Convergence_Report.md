@@ -215,10 +215,31 @@ Treat these as closed. Do not relitigate.
 | 2 | **Cross-region transfer degradation is measurable** — a Belize-trained gunshot detector degrades in quantifiable ways on Vietnam data, and augmentation recovers some of it | Real (Belize ↔ Vietnam) | Empirical |
 | 3 | **Alerts can explain themselves** — counterfactual "what would have to change" explanations for acoustic alerts | Real acoustic (spatial side illustrative) | Interpretability |
 
-> **Note on Finding 2:** this only became possible because the Vietnam gunshot dataset
-> (6,801 files) was acquired. Before that, cross-region transfer was an untestable
-> assumption. This is the single clearest revival in the project and the cleanest
-> standalone publishable unit, because it carries no simulation caveat.
+> **Note on Finding 2 — ⚠ REVISED 2026-09-19, and the revision is severe.**
+>
+> This was written when the Vietnam gunshot dataset was believed to hold
+> **6,801 files**. It holds 4,365, **of which only 87 are usable** — the rest
+> is Katsis/Belize audio duplicated into the archive (F-13). Testing
+> Belize→Vietnam transfer on Belize audio measures nothing.
+>
+> **Finding 2 therefore rests on n = 87, not n = 6,801.** That is a 78×
+> reduction in the evidence base for what this section calls "the cleanest
+> standalone publishable unit".
+>
+> **What survives.** The finding is still real and still worth reporting: 87
+> genuinely Vietnamese gunshots, held out as `test_crossdomain` (D-24), with
+> bootstrap confidence intervals (`ci_resamples: 2000`) rather than a point
+> estimate. Cross-region degradation *is* measurable on 87 clips.
+>
+> **What does not survive** is the claim to be the cleanest publishable unit.
+> At n=87 the confidence interval will be wide, and **the interval must be
+> quoted every time the finding is stated** — never the point estimate alone.
+> Demote this from headline to supporting, or state n=87 in the same sentence
+> as the claim. An examiner who finds the 87 unaided will treat every other
+> number in the thesis as unverified.
+>
+> No further Vietnamese data can be recovered; this is a hard limit, not a
+> processing gap.
 
 ### 6.2 Tier 2 — Simulation findings (honestly framed)
 
