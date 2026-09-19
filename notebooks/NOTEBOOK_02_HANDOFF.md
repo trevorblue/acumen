@@ -170,7 +170,23 @@ cannot crowd out Tsavo (D-23).
 | Report per-class, never pooled | thin classes would be hidden by an average |
 | Report `test_crossdomain` separately | D-15 |
 
-**Augmentations belong in the training loader, not the cache.** Baked in, each
+**Augmentations belong in the training loader, not the cache.**
+
+```python
+# D-16 -- per epoch, never baked into the cache. Moved out of notebook 02,
+# where it was defined and never called.
+def random_gain(y, db_range=(-20.0, 6.0), rng=None):
+    rng = rng if rng is not None else np.random.default_rng(SEED)
+    db = rng.uniform(*db_range)
+    return (y * (10.0 ** (db / 20.0))).astype(np.float32)
+```
+
+Level normalisation (D-16) standardises the corpus but leaves the model with
+no experience of varying level. Random gain teaches invariance and models the
+real deployment condition: the same event arrives at very different amplitudes
+depending on range.
+
+ Baked in, each
 clip gets one fixed gain forever and the model learns *"this clip is quiet"*;
 applied per epoch, it learns *"level carries no information"*. The cache holds
 clean canonical audio by design.
