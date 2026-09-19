@@ -3493,6 +3493,68 @@ a comment nobody re-reads.
 
 ---
 
+### D-32 · Mixing draws backgrounds from the manifest, never from source folders
+
+*2026-09-19* — closes a leak in DEF-3's specification before it was implemented
+
+---
+
+`real_audio_mixing` (O13) is the remedy for DEF-3: `human_voice` is recoverable
+**83% of the time from packaging alone**, because Luhya and Kenyan Swahili are
+both read speech recorded in a quiet room. Mixing real ambience in destroys the
+silence-ratio signature and makes the class resemble field audio at once.
+
+The remedy belongs in the **training loader**, applied per epoch — baked into
+the cache, each clip gets one fixed mix forever and the model memorises that
+mix rather than learning that background is irrelevant. That deferral is
+correct.
+
+**But the specification named raw source folders:**
+
+```yaml
+backgrounds: [xenocanto_kenya, gbif_tsavo_sounds]
+```
+
+Folders, not manifest rows. An implementation reading those directly would
+bypass every split the manifest encodes:
+
+```
+gbif_tsavo  ambience: train 329, calib 67, test 60
+xenocanto   ambience: train 318, calib 75, test 66
+
+available with the guard    : 647
+available without it        : 915   ->  268 clips from calib/test
+```
+
+**268 clips of held-out audio could have been mixed into training data**, and
+**no assertion in notebook 02 would have seen it** — every one of them reads
+the manifest, and this routes around the manifest entirely.
+
+**Decision:**
+
+```yaml
+source: manifest                       # rows, not folders
+backgrounds: [gbif_tsavo, xenocanto]   # rig names, as in manifest.rig
+restrict_backgrounds_to_split: train   # non-negotiable
+apply_to: [human_voice, gunshot, vehicle, chainsaw, animal_distress]
+```
+
+`ambience` and `animal_normal` are excluded from `apply_to`: they **are**
+background, so mixing background into background teaches nothing and would
+blur the boundary `silence_anomaly` (O19) depends on.
+
+Two tests in `tests/test_acoustic_config_contract.py` enforce the guard and
+the target class, so neither can be dropped silently — which is exactly how
+C-08's manifest write disappeared.
+
+> **The pattern, again.** An unimplemented spec is not a safe spec. This one
+> was written months before the splits existed, was never wrong at the time,
+> and became wrong the moment the manifest did the work the folders used to.
+> **Specifications go stale in the same way figures do**, and nothing was
+> checking them because nothing read them yet (C-06, C-07).
+
+---
+
 ### C-09 · Two notebooks numbered 02, teaching two incompatible contracts
 
 *2026-09-19* — spotted by the user, not by the audit script

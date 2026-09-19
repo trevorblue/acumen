@@ -105,3 +105,48 @@ def test_selection_split_is_not_the_reporting_split(acoustic):
         "with 15 arms, differences smaller than seed variance must be "
         "detectable, which needs several seeds"
     )
+
+
+def test_mixing_backgrounds_come_from_the_manifest(acoustic):
+    """DEF-3's remedy must not reintroduce leakage.
+
+    `real_audio_mixing` originally named raw source folders. Reading those
+    directly bypasses every split the manifest encodes, so `test` ambience
+    could be mixed into a training clip -- test audio inside training data,
+    invisible to notebook 02's assertions because they check the manifest and
+    this routes around it.
+    """
+    mix = acoustic["augmentation"]["real_audio_mixing"]
+    if not mix.get("enabled"):
+        pytest.skip("real_audio_mixing disabled")
+
+    assert mix.get("source") == "manifest", (
+        "backgrounds must be drawn from manifest rows, not raw source folders"
+    )
+    assert mix.get("restrict_backgrounds_to_split") == "train", (
+        "backgrounds must come from the train split only, or mixing leaks "
+        "calib/test audio into training"
+    )
+
+
+def test_mixing_covers_the_class_it_exists_for(acoustic):
+    """`human_voice` is 83% recoverable from packaging alone (DEF-3).
+
+    Mixing is the remedy. If it does not apply to that class, the remedy does
+    not address the defect it was written for.
+    """
+    mix = acoustic["augmentation"]["real_audio_mixing"]
+    if not mix.get("enabled"):
+        pytest.skip("real_audio_mixing disabled")
+
+    applied = set(mix.get("apply_to", []))
+    assert "human_voice" in applied, "DEF-3's target class is not mixed"
+
+    unknown = applied - set(acoustic["classes"])
+    assert not unknown, f"apply_to names non-classes: {sorted(unknown)}"
+
+    # background classes must NOT be mixed into: it teaches nothing and blurs
+    # the boundary silence_anomaly (O19) depends on.
+    assert not ({"ambience", "animal_normal"} & applied), (
+        "mixing background into background teaches nothing"
+    )

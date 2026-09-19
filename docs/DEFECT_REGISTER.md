@@ -150,6 +150,27 @@ rest get one. Correct the D-21 note from 266 to 46.
 
 ### DEF-3 · `human_voice` is 83% predictable from packaging alone
 
+> ⚠️ **Spec corrected 2026-09-19 — it permitted a leak.** The remedy itself is
+> still open (it belongs in the training loader, not the cache), but the
+> specification said:
+>
+> ```yaml
+> backgrounds: [xenocanto_kenya, gbif_tsavo_sounds]   # raw source folders
+> ```
+>
+> Naming **folders** rather than manifest rows means an implementation could
+> mix ambience that now sits in `calib` or `test` into a training clip —
+> **test audio inside training data.** None of notebook 02's assertions would
+> catch it, because they check the manifest and this routes around it.
+> Measured: **268 of the 915 candidate background clips are in calib/test.**
+>
+> Now specified as `source: manifest`,
+> `restrict_backgrounds_to_split: train`, with `apply_to` naming the five
+> classes that get a background (excluding `ambience` and `animal_normal`,
+> which *are* background). Two tests in
+> `tests/test_acoustic_config_contract.py` enforce both, so the guard cannot
+> be dropped silently the way C-08's manifest write was.
+
 ```
                  precision    recall  f1-score   support
     human_voice      0.374     0.828     0.516      2499

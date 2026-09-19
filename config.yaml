@@ -91,10 +91,38 @@ acoustic:
     band_limit:
       probability: 0.3
       cutoffs_hz: [3000, 4000, 6000, 8000]   # also models distance attenuation
+    # O13, and the remedy for DEF-3. Applied PER EPOCH in the training loader,
+    # never baked into the cache: baked in, each clip gets one fixed mix
+    # forever and the model memorises that mix; applied per epoch it learns
+    # that background carries no information.
     real_audio_mixing:                        # O13, pulled into Phase 2
       enabled: true
-      backgrounds: [xenocanto_kenya, gbif_tsavo_sounds]
+
+      # DRAW BACKGROUNDS FROM THE MANIFEST, NOT FROM RAW FOLDERS.
+      # `backgrounds` names rigs; the clips must come from rows of
+      # outputs/prep/manifest.parquet. Reading the source folders directly
+      # would bypass every split the manifest encodes and could mix `test`
+      # ambience into a training clip -- test audio inside training data,
+      # invisible to every assertion in notebook 02, because those check the
+      # manifest and this would route around it.
+      source: manifest
+      backgrounds: [gbif_tsavo, xenocanto]     # rig names, as in manifest.rig
+      restrict_backgrounds_to_split: train     # NON-NEGOTIABLE leakage guard
       snr_db_range: [-5, 20]
+
+      # Which clips get a background mixed in. `human_voice` is the reason
+      # this exists (DEF-3): the shortcut probe recovers it 83% of the time
+      # from packaging alone, because Luhya and Kenyan Swahili are both read
+      # speech recorded in a quiet room. That is a domain mismatch as much as
+      # a shortcut -- deployment is a person talking over wind and birdsong.
+      # Mixing destroys the silence-ratio signature and makes the class
+      # resemble field audio at the same time.
+      apply_to: [human_voice, gunshot, vehicle, chainsaw, animal_distress]
+      apply_probability: 0.5
+
+      # `ambience` and `animal_normal` are excluded: they ARE background, so
+      # mixing background into background teaches nothing, and it would blur
+      # the boundary the silence_anomaly detector (O19) depends on.
 
   # O22 — report reduced reliability under rain/wind rather than a flat number.
   weather_adjusted_confidence:
