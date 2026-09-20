@@ -151,3 +151,163 @@ domain gap explicitly.
 3. **One search session on ecoSound-web** for Kenyan savanna PAM data.
 4. Everything else: leave it. The corpus is sufficient; the outstanding work is
    notebook 02, not acquisition.
+
+---
+
+# Second search — 2026-09-20
+
+Aimed at the three gaps left in `docs/DEFECT_REGISTER.md` §0. **Verified
+claims are marked; everything else is from the source page and not
+independently checked.**
+
+---
+
+## Gap 1 · `chainsaw` — the reported test set is 25 clips
+
+Your headline `test` figure rests on 25 ESC-50 clips from one rig, because
+Rodopi is 8 kHz and train-only under D-03 (DEF-10). **Full-band chainsaw audio
+is the one download that converts a weak number into a reportable one.**
+
+### 1a. FSC22 — previously deferred, now unblocked ⭐
+
+| | |
+|---|---|
+| Source | <https://www.kaggle.com/datasets/irmiot22/fsc22-dataset> · also IEEE DataPort |
+| Paper | Bandara et al., *Sensors* 23(4):2032, 2023 |
+| Size | 2,025 clips, 5 s each, 27 classes |
+| Per class | **75 clips** |
+| **Licence** | **CC-BY** — *reported by the source, not verified on the page itself* |
+| Relevant classes | **chainsaw, axe, handsaw, wood chop, tree falling**, generator, vehicle |
+
+**This was deferred in the first search purely because the licence was
+unverified.** That was the only blocker, and the reported licence is CC-BY.
+
+> ⚠️ **It is built from Freesound**, and `freesound_ambience` is 2,996
+> Freesound files. **They almost certainly share clips.** D-04 exists for
+> exactly this — deduplicate on **decoded audio**, not filenames — and it is
+> already implemented and tested. Run it before merging, not after.
+
+**Realistic yield:** 75 chainsaw + 75 axe + 75 handsaw. Even after dedup this
+plausibly triples a 25-clip test set, and adds `axe`/`handsaw` as related
+forest-threat sounds.
+
+### 1b. Freesound directly — the narrow, surgical option
+
+You have already pulled 2,996 files from Freesound, so **the pipeline exists**.
+Query the search API filtered to `chainsaw`, `license:"Creative Commons 0"`,
+and `samplerate:44100`, then pull via the preview CDN route the earlier run
+used.
+
+**Advantage over FSC22:** you choose the clips, so you can require full-band
+and reject anything already in `freesound_ambience` by ID before downloading.
+
+### 1c. AudioSet — available, but the worst fit
+
+AudioSet has a `Chainsaw` class; the balanced set guarantees ≥59 samples per
+class. **Not recommended:** clips are 10 s YouTube segments, ~5% are already
+dead, audio quality is uncontrolled, and the licence position on YouTube audio
+is murky for a thesis corpus.
+
+### 1d. Dead end, checked and closed
+
+**Zenodo 4466883** (*"Mel-log energies analysis of authentic audible intrusion
+activities in a Malaysian forest"*) appears in chainsaw searches and **contains
+no audio** — it is a single 400 KB PDF. CC-BY-4.0, but a paper, not a dataset.
+
+---
+
+## Gap 2 · `animal_distress` — 292 clips covering two unrelated phenomena
+
+**Do the free thing first.** The class bundles 207 bird alarm calls across 113
+species with 85 Amboseli elephant clips — a bird alarm and an elephant rumble
+share a label and almost no acoustic structure. **Splitting the label costs
+nothing and fixes more than any download would.** Only then is more data worth
+chasing.
+
+### 2a. Elephant Listening Project — AWS bucket ✅ **VERIFIED BY ME**
+
+| | |
+|---|---|
+| Bucket | `s3://congo8khz-pnnn/` · region `us-west-2` |
+| Access | **public, no credentials** — I listed it directly |
+| Contents | **11,985 `.wav` files, 13.2 TB** |
+| Sites | **7 recorder positions** — `nn01a` … `nn01g` |
+| Each file | ~1.1 GB ≈ **24 h continuous**, 8 kHz mono |
+| Licence | scientific use with attribution to *Cornell Elephant Listening Project*; **no media use** |
+
+```
+aws s3 ls --no-sign-request s3://congo8khz-pnnn/recordings/wav/
+```
+
+**You already hold one file from this bucket** —
+`nn01a_20171022_000000.wav`, the 24 h Congo recording, 1.38 GB.
+
+**What it is actually good for, and what it is not:**
+
+| | |
+|---|---|
+| ✅ **O19's rolling baseline** | needs *continuous* audio. You have 24 h; this has effectively unlimited |
+| ✅ **`ambience` rig diversity** | 7 recorder positions instead of 1 file |
+| ❌ **the Tsavo gap (L-2)** | it is **Congo rainforest**, not Kenyan savanna |
+| ⚠️ **8 kHz** | band-limited — train-only under D-03, or `test_bandlimited` under D-31 |
+| ⚠️ **unlabelled soundscape** | elephant calls are *in* it, not *marked* in it. `metadata/csv/` was empty when I listed it |
+
+**Take a sample, not the corpus.** 13.2 TB is far past useful; a handful of
+24 h files from different sites is the whole benefit.
+
+### 2b. Forest elephant call corpus — **unverified, worth one look**
+
+Pickering et al. 2025, *Remote Sensing in Ecology and Conservation*
+(<https://doi.org/10.1002/rse2.70008>) reports **1,254 labelled vocalizations
+— 779 rumbles, 424 roars, 51 trumpets** from forest elephants in the Central
+African Republic.
+
+**That would be a genuine second elephant site**, which is exactly what the
+Amboseli-only half of `animal_distress` lacks. **The publisher returned HTTP
+403 to automated fetching**, so the data-availability statement is unread.
+Open it in a browser and look for a Dryad/Zenodo DOI.
+
+### 2c. DeepForestSound — still unconfirmed
+
+Kibale NP, Uganda · 20 Song Meter Mini recorders · <https://arxiv.org/pdf/2604.08087>.
+Carried over from the first search; availability still unstated. **East
+African**, which makes it more relevant than Congo.
+
+---
+
+## Gap 3 · `human_voice` — 83% predictable from packaging
+
+**The honest finding of this search: do not buy data for this one.**
+
+Luhya and Kenyan Swahili are both read speech in quiet rooms. The candidates
+for outdoor speech are **CHiME-3/4** — café, street junction, bus, pedestrian
+area. That is **urban** noise, distributed through the LDC under a restrictive
+licence, and a city street is no closer to Tsavo bushland than a studio is.
+
+**DEF-3's mixing remedy is better on every axis:** it is free, it uses ambience
+you already hold, the SNR is controllable, and `config.yaml` already specifies
+it with a leakage guard and two enforcing tests (D-32).
+
+---
+
+## Recommended order
+
+| | Action | Cost | Buys |
+|---|---|---|---|
+| **1** | **Split `animal_distress`** into bird-alarm and elephant-distress | free, one re-run | fixes the bimodal class; no download |
+| **2** | **Freesound CC0 chainsaw**, full-band only | ~1 h | turns a 25-clip test set into a reportable one |
+| **3** | **FSC22**, dedup against `freesound_ambience` first | ~1 h | + axe, handsaw, tree-fall |
+| **4** | Sample 3–4 ELP files from different sites | ~5 GB | O19's continuous baseline, `ambience` rigs |
+| **5** | Open the Pickering paper by hand | 10 min | possibly a second elephant site |
+| **—** | ~~outdoor speech corpora~~ | | **don't** — mix instead (DEF-3) |
+
+**1 and 2 together are one notebook-02 re-run.**
+
+---
+
+## What this search did not find
+
+**No open Tsavo or Kenyan-savanna soundscape corpus exists.** Same conclusion
+as the first search. L-2 is unchanged: the routes are the KWS request already
+written in `docs/DATA_REQUIREMENTS.md` §2.3 and never sent, or fieldwork.
+
