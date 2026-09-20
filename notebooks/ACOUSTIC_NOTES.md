@@ -3555,6 +3555,79 @@ C-08's manifest write disappeared.
 
 ---
 
+### C-11 · A proposed remedy would have removed the corpus's widest firearm variety
+
+*2026-09-20* — withdrawn before implementation, after being asked what was in the data
+
+---
+
+**The proposal.** L-7 records that padding is skewed — **78.5% of padded clips
+are `gunshot`**, because `kaggle_firearms58` ships 1,450 clips of exactly 0.5 s
+that must be padded to 3.0 s. Measuring where those clips sit:
+
+```
+kaggle_firearms58   train 423   calib 90   test 91
+```
+
+181 padded clips in the reported splits. The proposed remedy was to make the
+rig **train-only**, by the same rule D-03 already applies to band-limited
+audio, so that no padded clip could reach a reported number.
+
+**It was wrong on both halves.**
+
+---
+
+**1. The problem it solved had already been ruled out.**
+
+C-05 tested exactly this. It measured the `silence_ratio` lift on clips that
+were **never padded**:
+
+```
+all clips         33.0%   lift +10.7%
+NEVER PADDED only 32.1%   lift  +6.2%
+```
+
+The lift **survives** on unpadded clips. The signal is genuine temporal
+structure — a gunshot really is a brief burst inside a quiet window — not an
+artefact of how short clips were stretched. That was established on
+2026-09-18, and the remedy was proposed anyway.
+
+**2. The cost was far larger than stated.**
+
+`kaggle_firearms58` was described in these notes as *"58 firearm types"* and
+never opened. Its filenames:
+
+```
+sw-10-8-38spl-revolver   lorcin-380acp   ruger-22lr   fn-p90
+beretta-92   glock   remington   hk   mp5   winchester   ak   sks
+                                            -> 42+ distinct weapons
+```
+
+**It is the widest firearm variety in the corpus.** Making it train-only would
+have left `gunshot` evaluated on 180 clips from two rigs, with far less weapon
+diversity — and weapon diversity is precisely what a gunshot detector must
+generalise across.
+
+---
+
+**Withdrawn.** L-7 needs no remedy. Declare the skew, change nothing.
+
+> **The failure was in the order of operations.** The remedy was designed from
+> a *description* of the rig ("58 firearm types", a line in an inventory)
+> rather than from the rig. One `ls` of the folder would have stopped it, and
+> one re-read of C-05 would have stopped it twice.
+>
+> This is the third time in two days that a plausible action was proposed from
+> a document rather than from the data (D-32's folder names, C-10's grouped
+> code block, and now this). **The documents are downstream of the data, and
+> every one of them can be stale. Check the thing, not the note about the
+> thing.**
+
+**Caught by being asked “what even is in that, like only one type of gun?”**
+— which is the question the proposal should have started from.
+
+---
+
 ### C-10 · A training augmentation lived in the preparation notebook for five days
 
 *2026-09-19* — found by asking "does notebook 02 contain only notebook-02 work?"

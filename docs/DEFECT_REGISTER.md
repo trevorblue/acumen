@@ -42,12 +42,15 @@ When something is fixed, move it to §4 with the commit that closed it.
 | **1** | **`chainsaw` headline test is 25 clips.** Freesound's CC0 chainsaw category was identified in `CANDIDATE_DATASETS.md` and never downloaded. Full-band audio would make the reported figure usable | data | download → notebook 02 re-run |
 | **2** | **`animal_distress` bundles two unrelated sounds** — 207 bird alarms + 85 elephant rumbles under one label, one decision boundary covering both | labelling | notebook 02 re-run, no new data |
 | **3** | **`human_voice` 83% predictable from packaging** (DEF-3). Mixing into real ambience closes it. Spec is safe and test-enforced; the implementation is per-epoch | scheduled | notebook 04 |
-| **4** | **Padded clips reach the reported splits** (L-7) — 181 of `kaggle_firearms58`'s 0.5 s clips sit in calib and test. Train-only would keep every padded clip out of a reported number | split rule | notebook 02 re-run |
-| **5** | **Codec augmentation** (L-1) — re-encode randomly at train time so the model cannot rely on encoder fingerprints | augmentation | notebook 04 |
-| **6** | **Send the KWS ambience ask** (L-2) — the request is already written in `docs/DATA_REQUIREMENTS.md` §2.3 and has never been sent | outreach | not code |
+| **4** | **Codec augmentation** (L-1) — re-encode randomly at train time so the model cannot rely on encoder fingerprints | augmentation | notebook 04 |
+| **5** | **Send the KWS ambience ask** (L-2) — the request is already written in `docs/DATA_REQUIREMENTS.md` §2.3 and has never been sent | outreach | not code |
 
-**1, 2 and 4 are one notebook-02 re-run together.** 3 and 5 both wait on
-notebook 04. 6 is an email.
+**1 and 2 are one notebook-02 re-run together.** 3 and 4 both wait on
+notebook 04. 5 is an email.
+
+> **A sixth item was here and has been withdrawn.** It proposed making
+> `kaggle_firearms58` train-only, to keep padded clips out of the reported
+> splits. Checking the rig first would have stopped it — see L-7.
 
 ---
 
@@ -403,7 +406,7 @@ Both are held out of training and reported separately from the headline `test`.
 | L-4 | **Vietnam n = 87** | **REMEDY EXISTS — Vietnam is not the only cross-region pair.** Measured regional coverage: Kenya 5,648 clips, Belize 1,064, Greece 729, US 601, Vietnam 547. Belize→Kenya and Belize→Greece transfer are both measurable with far more data than 87 clips. The *Vietnam* result stays n=87 with its interval; the **cross-region claim** need not rest on it. |
 | L-5 | **`chainsaw` test ceiling is 83 clips** | 535 of 618 are 8 kHz Rodopi, train-only under D-03. After the split fix, test is **25**. |
 | L-6 | **`animal_distress` is thin, and its elephant half is one site** | 292 clips: **207 Xeno-Canto alarm calls across 113 species** plus 85 Amboseli elephant clips. *Corrected 2026-09-19 — previously written as "one species, one site", which describes only the elephant 29%.* The bird half is genuinely diverse; the elephant half is one site. Report per source, never pooled. |
-| L-7 | **Padding is 78.5% `gunshot`** | **REMEDY EXISTS — make `kaggle_firearms58` train-only.** Measured: 181 of its 604 clips sit in calib (90) and test (91). Restricting the rig to train means **no padded clip reaches a reported number**, the same rule D-03 already applies to band-limited audio. C-05 showed the `silence_ratio` lift survives on never-padded clips, so this is about keeping the artefact out of the evaluation, not about whether the feature is genuine. |
+| L-7 | **Padding is 78.5% `gunshot`** | **NO REMEDY NEEDED — the concern was tested and did not hold.** C-05 measured the `silence_ratio` lift on clips that were **never padded**: it survives at **+6.2%**, so the signal is genuine temporal structure, not a padding artefact. A gunshot really is a brief burst in a quiet window. *A remedy proposed on 2026-09-19 — make `kaggle_firearms58` train-only — was **withdrawn**: that rig holds 42+ distinct weapons (Glock, AK, SKS, MP5, Beretta, Remington, FN P90 …), the widest firearm variety in the corpus. Removing it would have left `gunshot` tested on 180 clips from 2 rigs with far less weapon diversity, to fix something C-05 had already ruled out.* Declare the skew; change nothing. |
 
 ### What each limitation costs, in objectives
 
