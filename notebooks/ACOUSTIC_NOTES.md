@@ -3631,6 +3631,129 @@ C-08's manifest write disappeared.
 
 ---
 
+### C-12 · Two errors in one ingest script, both from assuming instead of measuring
+
+*2026-09-20* — caught by verifying the output rather than trusting the writer
+
+---
+
+FSC22 and five hand-picked Freesound recordings were ingested to close DEF-10
+(`chainsaw`'s reported test set was 25 ESC-50 clips from one rig). The ingest
+worked. The **metadata it wrote was wrong twice**, and both errors came from
+inspecting one example and generalising.
+
+---
+
+**Error 1 · sample rate written as a constant.**
+
+One FSC22 file was opened, it reported 44,100 Hz, and the script wrote
+`sample_rate: 44100, band_limited: False` for all 144 rows. Measured:
+
+```
+11025:  2      24000: 59      44100: 25      48000: 43      96000: 15
+```
+
+**122 of 144 rows were wrong**, and two files are **11,025 Hz** — below the
+16 kHz ingest target, so band-limited and train-only under D-03. Written as
+constants they would have entered the reported test split carrying exactly the
+band-limiting D-03 exists to keep out.
+
+**Error 2 · a source-ID parser that silently returned `None`.**
+
+`group` — the field telling the splitter which rows share a source recording
+— was built from a leading numeric Freesound ID. Only **12 of 75** chainsaw
+clips have one; the rest are named descriptively:
+
+```
+515303__matt-beer__chainsaw.wav     <- parses
+8 Chainsaw Pulls.wav.wav            <- returns None
+Engine Rev.wav.wav                  <- returns None
+TROUSSELLE_Jeanne_20212022_Chainsaw.wav.wav   <- returns None
+```
+
+All 63 unparsed rows collapsed into one group, `fsc22_chainsaw:None`.
+
+**That produced a false finding, which was reported before it was checked:**
+*"63 of the 75 chainsaw clips are segments of a single recording."* The
+opposite is true — they come from **~74 distinct recordings**. FSC22's
+chainsaw class is genuinely diverse; the parser was not.
+
+> **The second error is worse than the first.** A wrong constant is wrong.
+> A parser that returns `None` on two thirds of its input and is used anyway
+> **manufactures structure that is not in the data** — and that structure was
+> about to drive how the splitter grouped recordings.
+
+**Both fixed by measurement:** every file's sample rate is now read from the
+file, and `group` is derived from the source **name**, falling back to a
+normalised stem when no ID exists. Verified: no group now holds more than 6
+clips, and the largest are genuine multi-segment recordings.
+
+**Third time this pattern has appeared in two days** — D-32 (folder names in a
+config), C-11 ("58 firearm types" in an inventory), and now this. Each time an
+action was designed from a *description* rather than from the data.
+
+---
+
+### F-35 · FSC22 and five field recordings close the `chainsaw` test gap
+
+*2026-09-20*
+
+---
+
+**Acquired:**
+
+| Source | Licence | Clips | Source recordings | Rigs |
+|---|---|---:|---:|---:|
+| FSC22 `Chainsaw` | CC-BY | 75 | ~74 | 1 |
+| FSC22 `VehicleEngine` | CC-BY | 64 | 52 | 1 |
+| Freesound, hand-picked | CC0 | 5 | 5 | **4** |
+
+**Overlap with the existing corpus was measured before merging, not after.**
+FSC22 is built from Freesound and `freesound_ambience` holds 2,996 Freesound
+files. Matching on the sound ID both keep in their filenames:
+
+```
+40 overlapping source recordings
+   Insect 22 | VehicleEngine 9 | Thunderstorm 3 | Wind 3 | Footsteps 2 | Rain 1
+   Chainsaw 0
+```
+
+Eleven rows were dropped by ID at ingest. D-04's decoded-audio dedup still
+runs afterwards — the ID check is cheap and certain where IDs exist, and dedup
+covers everything else.
+
+**The five Freesound recordings were chosen for one property: distance.**
+`chainsaw` already has close-range studio audio (ESC-50). What it lacked was a
+chainsaw heard *across* something, which is the deployment condition:
+
+```
+FunWithSound  distant-chainsaw-1, -2   distant, outdoors, wind
+derplayer     rain + birds + distant chainsaw
+SPAudiobooks  trimming trees, New Zealand forest
+wrinkledsack  outdoors, Rode NTG-3, Illinois
+```
+
+Four different recordists in four places — so **four rigs**, not one.
+
+**Effect on the class:**
+
+```
+                       before          after ingest
+chainsaw, testable     25 clips        ~104 clips
+rigs (full-band)       1 (esc50)       5
+source recordings      ~25             ~93
+```
+
+`vehicle` gains 63 full-band clips from 52 recordings, which is the more
+diverse half of this acquisition.
+
+**Not yet in the corpus.** These are staged in
+`data/acoustic/acquired_2026_09_20.json` with class, rig, group, licence and
+measured sample rate. Notebook 02 must read that file, group by `group` rather
+than by file, and re-run.
+
+---
+
 ### C-11 · A proposed remedy would have removed the corpus's widest firearm variety
 
 *2026-09-20* — withdrawn before implementation, after being asked what was in the data
