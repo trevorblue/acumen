@@ -1945,6 +1945,82 @@ structural reason, documented rather than retried.
 
 ---
 
+### F-34 · The source datasets were built for easier questions than this one
+
+*2026-09-20* — prompted by: *"the people using the same dataset had no issue, what were they using?"*
+
+---
+
+A reasonable objection: ESC-50 gives `chainsaw` 40 clips and people publish on
+it. Rodopi detects chainsaws from 8 recordings. Why is this corpus "thin"
+when the same data was sufficient for everyone who produced it?
+
+**Because they were answering different questions.**
+
+| Dataset | Its question | Its train/test relationship |
+|---|---|---|
+| **ESC-50** | *does architecture A beat architecture B?* — a **benchmark**: 2,000 clips, 50 classes, **40 each** | both halves drawn from the same 2,000 curated clips |
+| **Katsis** | *gunshot or not, in Belize, on an AudioMoth?* | same device, same forest, both sides |
+| **Rodopi** | *long-range chainsaw detection in Rodopi NP* — it is in the repository name | same forest, same recorders |
+| **Nieves-Acaron / Kaggle** | firearm variety for firearm-sound research | controlled recordings |
+
+Nobody deploys ESC-50. It is a measuring stick for comparing architectures,
+and **40 clips per class is entirely adequate for that**.
+
+---
+
+**The structural difference.**
+
+```
+THEM   train and test drawn from the SAME recordings, equipment and place
+       -> "does it work on more of what it has already seen?"
+
+US     train on Belize, Greece, Freesound
+       test on Kenya, on 8 kHz, on a region never seen in training
+       -> "does it work on something genuinely new?"
+```
+
+Rodopi's system detects chainsaws in Rodopi, and its 8 recordings are enough
+for that. This project needs chainsaws detected in **Tsavo bushland** —
+different vegetation, humidity, microphone, distance. The same 8 recordings
+support far less once the question moves.
+
+---
+
+**The corpus is not too small. It is too narrow.**
+
+```
+chainsaw   618 clips     <- not a small number
+           3 rigs        <- the actual constraint
+           1 rig testable after D-03
+```
+
+618 clips from 618 different forests would be a strong dataset. 618 clips from
+3 recording setups tells you about 3 recording setups. **Count is not the
+binding constraint; diversity of recording conditions is** — which is also
+why DEF-5 concluded that adding `katsis_background`'s other 27,000 clips would
+not help. More clips from one AudioMoth teach the AudioMoth.
+
+---
+
+**A methodological note worth carrying into the write-up.**
+
+A random train/test split does not control for recording setup. Split any of
+these corpora at random and clips from the same session land on both sides, so
+the reported figure is partly measuring *"can it recognise this recording
+session"*.
+
+That is precisely what the rig baseline measures here, and why it is **83.3%**
+rather than the tautological 100% a folder-level split would give (C-09).
+
+> **This is not a weakness to apologise for.** Measuring the gap honestly —
+> rig baseline, leave-one-source-out (D-13), `test_bandlimited` (D-31),
+> `test_crossdomain` (D-24) — is most of what separates a thesis from a
+> benchmark run. The sufficiency of a dataset is a property of the **question**,
+> not of the dataset.
+
+---
+
 ### F-33 · The test set contains no 8 kHz audio, so it is cleaner than deployment
 
 *2026-09-19* — found by checking rig composition after D-29 fixed the split

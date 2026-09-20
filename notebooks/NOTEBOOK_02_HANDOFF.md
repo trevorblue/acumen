@@ -45,6 +45,103 @@ outputs, not retyped from memory.
 
 ---
 
+## 0. What these words mean
+
+*Everything below this section assumes these four terms. None of them was ever
+written down, so they are defined here once.*
+
+### The manifest
+
+**A table.** One file: `outputs/prep/manifest.parquet`.
+
+**One row = one 3-second clip.** 11,208 of them. Each row says what that clip is:
+
+```
+clip_id   cls       split   rig               band_limited   labels
+0000c5bb  gunshot   train   katsis_audiomoth  True           [1,0,0,0,0,0,0]
+0002835d  ambience  test    freesound         False          [0,0,0,0,0,0,1]
+```
+
+The audio is a **separate** file — `cache/0000c5bb.npy`, 48,000 float32
+samples. The manifest is the only thing that says *which of those is a
+gunshot*. Filenames are content hashes and carry no meaning on their own.
+
+> Without the manifest you have 2.2 GB of audio and no answer key. That is
+> exactly what C-08 was, for five days.
+
+### A split
+
+**Which job a clip has.** Five of them:
+
+| Split | Clips | What it is for |
+|---|---:|---|
+| `train` | 7,582 | the model learns from these |
+| `calib` | 1,342 | **never trained on** — fits the confidence mapping (N1) |
+| `test` | 1,342 | touched **once**, at the very end → the headline number |
+| `test_bandlimited` | 395 | 8 kHz AudioMoth audio → *does it hold at field quality?* (D-31) |
+| `test_crossdomain` | 547 | Vietnamese clips → *does it cross a region?* (D-24) |
+
+**Why hold anything back at all:** a model evaluated on clips it trained on
+always looks excellent, because it memorised them. Held-out data is the only
+way to find out whether it learned the sound or the corpus.
+
+**Never pool the three test splits.** Each answers a different question, and
+averaging them produces a number that answers none of them.
+
+### A rig
+
+**One physical recording setup** — the device, its settings, where it stood.
+**Not** the folder the files sit in.
+
+Researchers put *one* AudioMoth in a tree in Belize. Afterwards someone sorted
+the output: files with a gunshot into one folder, files without into another.
+**Two folders, one microphone.** So both map to `rig = katsis_audiomoth`.
+
+That distinction decides the baseline. Folder was *created by sorting on the
+answer*, so predicting from it is 100% and meaningless. Rig was not, so
+predicting from it is **83.3%** — a number worth beating (C-09, F-02).
+
+### A backbone
+
+A **frozen**, pretrained model that converts audio into numbers:
+
+```
+3 seconds of audio  ->  YAMNet  ->  1,024 numbers describing that sound
+```
+
+Frozen means never modified. Run it over the corpus once, cache the numbers,
+and every later experiment reads the cache. That is what makes 15 ablation
+arms affordable (D-11, D-27).
+
+---
+
+## 0b. How training will actually work
+
+```
+1. EMBED    freeze a backbone, run it over all 11,208 clips once
+            3 s of audio -> 1,024 numbers.  Cache to disk.
+            <- notebook 03.  SLOW: ~30 min (YAMNet) to hours (transformers)
+
+2. TRAIN    a small "head" learns  1,024 numbers -> 7 scores
+            using `train` rows only
+            <- notebook 04.  FAST: seconds, because it reads the cache
+
+3. CALIBRATE on `calib`
+            turns raw scores into probabilities that mean what they say
+
+4. SCORE    on `test`, ONCE                      <- the headline number
+            then separately on test_bandlimited and test_crossdomain
+```
+
+Step 1 runs **once per backbone**. Steps 2–4 repeat per arm and cost almost
+nothing. That asymmetry is the whole reason the ablation is affordable.
+
+**The head is small on purpose.** With 7,582 training rows, a large head
+would memorise them. The backbone supplies the representation; the head only
+has to draw boundaries in it.
+
+---
+
 ## 1. What notebook 02 was for
 
 Notebook 01 measured three ways a model could score well **without listening**:
@@ -231,3 +328,75 @@ documented defaults, not confirmed by loading weights. Check before use.
 | Classes, threat map, 15 ablation arms | `config.yaml` |
 | Prepared audio | `outputs/prep/cache/` |
 | Notebook 01's machine-readable results | `outputs/eda/acoustic_eda_findings.json` |
+
+---
+
+## 8. How you will know the model trained well
+
+**There is no single number that says "it worked".** There is a ladder, and
+each rung rules out a different way of being fooled. All three baselines below
+were computed in notebook 02 §7 from this corpus — they are measurements of
+how easy it is to score well *without listening*, not targets picked by hand.
+
+### The three numbers, and where they come from
+
+| Baseline | Value | What it is |
+|---|---:|---|
+| **chance** | **22.3%** | always answer with the biggest class. `human_voice` is 2,499 of 11,208 |
+| **shortcut probe** | **40.4%** | a logistic regression given **four numbers** — `duration_s`, `silence_ratio`, `dc_offset`, `spectral_flatness` — and **no audio at all** |
+| **rig baseline** | **83.3%** | for each recorder, always answer with that recorder's most common class. Never opens the audio |
+
+The rig baseline is high because single-purpose rigs give the answer away:
+
+```
+kenyan_swahili     863 clips   always "human_voice"    100% correct
+kaggle_firearms58  423 clips   always "gunshot"        100% correct
+katsis_audiomoth   858 clips   always "gunshot"         56% correct   <- records two classes
+gbif_tsavo       1,037 clips   always "animal_normal"   68% correct
+                                                       ------
+                                                        83.3%
+```
+
+### The ladder
+
+| # | Test | Must beat | Failing it means the model learned... |
+|---|---|---|---|
+| 1 | chance | **22.3%** | nothing — something is broken |
+| 2 | **the shortcut probe** | **40.4%** | only packaging. **`model − 40.4%` is what listening to the audio actually bought you** |
+| 3 | the rig baseline | **83.3%** | which microphone recorded it |
+| 4 | per class, not the mean | every class > chance | the 3 big classes. A model can score 85% while never predicting `vehicle` — which is exactly what the probe did (0.000 on all three small classes) |
+| 5 | **leave-one-source-out** (D-13) | no collapse | *Katsis*, not gunshots. **The strongest test available** |
+| 6 | `test_bandlimited` (D-31) | no collapse | clean audio, not the sound |
+| 7 | `test_crossdomain` (D-24) | no collapse | one region |
+| 8 | **ECE** | low | nothing about honesty. *This is N1, the central claim* |
+| 9 | `raw_spectrogram_baseline` (D-20) | backbone > spectrogram | the backbone earned nothing |
+| 10 | 5 seeds | gap > seed spread | noise. A "winner" inside seed variance is not a winner |
+
+**Rung 2 is the one most often skipped, and it is the sharpest here**, because
+the subtraction is direct: the packaging-only score is already measured.
+
+### The protocol that protects it
+
+```yaml
+select_on: calib        # pick the winner here
+report_on: test         # touch this ONCE, at the very end
+seeds: [0, 1, 2, 3, 4]  # report mean +/- sd
+report_per_class: true  # never only the macro mean
+rank_arms_on: [gunshot, human_voice, animal_normal, ambience]
+```
+
+Selecting on the split you report is how a number gets published that does not
+reproduce. `rank_arms_on` excludes `chainsaw`, `vehicle` and `animal_distress`
+from **arm ranking** — test sets of 25, 47 and 44 — while still reporting
+them in full with intervals (L-5).
+
+### The short version
+
+Beat **40.4%** by a wide margin, beat **83.3%**, score above chance on all seven
+classes *individually*, and do not collapse when a whole rig is held out.
+
+Pass those four and the model learned sound. Pass rung 8 as well and its
+confidence means something.
+
+**Pass 1–4 but fail 5** and you have the most common outcome in applied ML:
+a model that looks excellent and has memorised the recording equipment.
