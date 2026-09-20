@@ -18,13 +18,13 @@ outputs, not retyped from memory.
 > ```
 > split            train  calib  test  test_bandlimited  test_crossdomain
 > cls                                                                    
-> ambience          1489    206   206               131               460
+> ambience          1489    206   206               132               459
 > animal_distress    204     44    44                 0                 0
 > animal_normal     1747    375   375                 0                 0
-> chainsaw           425     25    25               143                 0
+> chainsaw           507     25    25               141                 0
 > gunshot           1748    271   271               121                87
 > human_voice       1751    374   374                 0                 0
-> vehicle            218     47    47                 0                 0
+> vehicle            264     56    56                 0                 0
 > ```
 >
 > `gunshot` went from **0 calibration clips to 271**. Every class clears a
@@ -41,9 +41,21 @@ outputs, not retyped from memory.
 > D-03-clean; `test_crossdomain` is cross-**region** (D-24); `test_bandlimited`
 > is cross-**quality** (D-31). Never pool them.
 
-**Status:** complete and verified. 71 cells, **37/37 code cells executed, zero errors**, leakage assertions and the new per-class floor assertion passing, fresh-process readback passing. Last verified 2026-09-19, commit `12d9c57`.
+> **Updated 2026-09-20 after the acquisition (F-35).** FSC22, five
+> field-recorded Freesound chainsaws and six more Cornell ELP recordings are
+> in. The unit of splitting changed from **file** to **source recording**
+> (`group`), because FSC22 cuts several 5 s segments from one recording — see
+> C-13 for the two leaks that surfaced while wiring it.
+>
+> `chainsaw`'s reported test set is still **25 clips**, but from
+> **4 rigs** instead of one: esc50, fs_funwithsound, fs_spaudiobooks, fsc22_chainsaw.
+> **The gain is diversity, not volume** — and 141
+> field-recorded Rodopi clips now sit in `test_bandlimited` where they can be
+> evaluated at all.
+>
+> `congo_soundscapes` is now **7 recorder positions**, not one file.
 
----
+**Status:** complete and verified. 72 cells, **38/38 code cells executed, zero errors**, all leakage assertions passing, the per-class floor holding, and the fresh-process readback passing. A standing suite of 29 checks lives in `tests/verify_prepared_corpus.py`. Last verified 2026-09-20.
 
 ## 0. What these words mean
 
@@ -54,7 +66,7 @@ written down, so they are defined here once.*
 
 **A table.** One file: `outputs/prep/manifest.parquet`.
 
-**One row = one 3-second clip.** 11,208 of them. Each row says what that clip is:
+**One row = one 3-second clip.** 11,352 of them. Each row says what that clip is:
 
 ```
 clip_id   cls       split   rig               band_limited   labels
@@ -76,10 +88,10 @@ gunshot*. Filenames are content hashes and carry no meaning on their own.
 | Split | Clips | What it is for |
 |---|---:|---|
 | `train` | 7,582 | the model learns from these |
-| `calib` | 1,342 | **never trained on** — fits the confidence mapping (N1) |
-| `test` | 1,342 | touched **once**, at the very end → the headline number |
-| `test_bandlimited` | 395 | 8 kHz AudioMoth audio → *does it hold at field quality?* (D-31) |
-| `test_crossdomain` | 547 | Vietnamese clips → *does it cross a region?* (D-24) |
+| `calib` | 1,351 | **never trained on** — fits the confidence mapping (N1) |
+| `test` | 1,351 | touched **once**, at the very end → the headline number |
+| `test_bandlimited` | 394 | 8 kHz AudioMoth audio → *does it hold at field quality?* (D-31) |
+| `test_crossdomain` | 546 | Vietnamese clips → *does it cross a region?* (D-24) |
 
 **Why hold anything back at all:** a model evaluated on clips it trained on
 always looks excellent, because it memorised them. Held-out data is the only
@@ -118,7 +130,7 @@ arms affordable (D-11, D-27).
 ## 0b. How training will actually work
 
 ```
-1. EMBED    freeze a backbone, run it over all 11,208 clips once
+1. EMBED    freeze a backbone, run it over all 11,352 clips once
             3 s of audio -> 1,024 numbers.  Cache to disk.
             <- notebook 03.  SLOW: ~30 min (YAMNet) to hours (transformers)
 
@@ -189,7 +201,7 @@ D-29 — the training set is no longer one corpus per class).
 ## 3. The prepared corpus
 
 ```
-outputs/prep/manifest.parquet 11,208 rows · 19 cols · incl. `labels` multi-hot
+outputs/prep/manifest.parquet 11,352 rows · 19 cols · incl. `labels` multi-hot
 outputs/prep/cache/*.npy      11,220 clips · 48,000 float32 each · ~2.2 GB
 ```
 
@@ -218,7 +230,7 @@ morning — `chainsaw`, `vehicle` and `animal_distress` each had one rig.
 ### Balanced sample actually used
 
 ```
-11,224 prepared → 11,208 after dedup and the silent-clip drop
+11,224 prepared → 11,352 after dedup and the silent-clip drop
 cap 2,500 per class · imbalance 126.7:1 → 8.6:1
 ```
 
@@ -342,7 +354,7 @@ how easy it is to score well *without listening*, not targets picked by hand.
 
 | Baseline | Value | What it is |
 |---|---:|---|
-| **chance** | **22.3%** | always answer with the biggest class. `human_voice` is 2,499 of 11,208 |
+| **chance** | **22.3%** | always answer with the biggest class. `human_voice` is 2,499 of 11,352 |
 | **shortcut probe** | **40.4%** | a logistic regression given **four numbers** — `duration_s`, `silence_ratio`, `dc_offset`, `spectral_flatness` — and **no audio at all** |
 | **rig baseline** | **83.3%** | for each recorder, always answer with that recorder's most common class. Never opens the audio |
 

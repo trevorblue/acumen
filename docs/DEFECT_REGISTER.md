@@ -39,7 +39,7 @@ When something is fixed, move it to §4 with the commit that closed it.
 
 | # | What | Type | Where it happens |
 |---|---|---|---|
-| **1** | **`chainsaw` headline test is 25 clips.** Freesound's CC0 chainsaw category was identified in `CANDIDATE_DATASETS.md` and never downloaded. Full-band audio would make the reported figure usable | data | download → notebook 02 re-run |
+| ~~**1**~~ | ✅ **DONE 2026-09-20.** FSC22 + five hand-picked field Freesound chainsaws ingested. `chainsaw` test is still 25 clips — that is the floor, and its testable pool is capped — but now from **4 rigs**, and **141 field-recorded Rodopi clips** sit in `test_bandlimited`. Diversity, not volume (F-35, C-12, C-13) | done | — |
 | **2** | **`animal_distress` bundles two unrelated sounds** — 207 bird alarms + 85 elephant rumbles under one label, one decision boundary covering both | labelling | notebook 02 re-run, no new data |
 | **3** | **`human_voice` 83% predictable from packaging** (DEF-3). Mixing into real ambience closes it. Spec is safe and test-enforced; the implementation is per-epoch | scheduled | notebook 04 |
 | **4** | **Codec augmentation** (L-1) — re-encode randomly at train time so the model cannot rely on encoder fingerprints | augmentation | notebook 04 |

@@ -3631,6 +3631,121 @@ C-08's manifest write disappeared.
 
 ---
 
+### C-13 · Two leaks in one wiring job, both invisible to an in-kernel check
+
+*2026-09-20* — caught by the fresh-process readback, twice, on consecutive runs
+
+---
+
+Wiring the 2026-09-20 acquisition (F-35) required changing the unit of
+splitting from **file** to **source recording**, because FSC22 cuts several
+5 s segments from one recording and those segments share a microphone, a
+session and a background. Splitting by file puts segments of one recording in
+train and test at once — F-32's leak in a new guise.
+
+The change was correct. **The wiring leaked twice**, and both times the
+fresh-process readback found it while every in-notebook assertion passed.
+
+---
+
+**Leak 1 · 1,908 rows arrive after the resolver, with no group.**
+
+```
+AssertionError: 94 recordings straddle splits
+```
+
+The resolver cell sets `group` on the manifest as it stands at section 2.1b.
+**Three later sections append rows:**
+
+| Section | Adds | Rows |
+|---|---|---:|
+| D-22 | Rodopi events expanded into windows | 729 |
+| D-08 | mined ambience spans | 913 |
+| D-21 | multi-label explosion | 266 |
+
+Those rows arrive with `group = NaN`. **`pandas.groupby` drops NaN keys
+silently**, so all 1,908 fell out of the allocation entirely and were never
+assigned a split as a unit.
+
+The guard that should have caught it was written as:
+
+```python
+if "group" not in out.columns:
+    out["group"] = out.path
+```
+
+The column *existed*. It was simply full of nulls for a sixth of the corpus,
+so the guard never fired. **A presence check is not a validity check.**
+
+---
+
+**Leak 2 · one file, two group strings.**
+
+```
+AssertionError: 42 paths straddle splits
+```
+
+After the fillna, `group` straddling dropped to zero — and `path` straddling
+did not. That should be impossible: if a path has one group, and that group
+has one split, the path has one split.
+
+```
+group=.../freesound_ambience/audio/242084_Car_Start___Drive.mp3     calib
+group=...\freesound_ambience\audio\242084_Car_Start___Drive.mp3     test
+```
+
+The resolver normalised separators to `/`. The fillna took the **raw Windows
+path**, with `\`. One file therefore produced **two distinct group strings**,
+became two allocation units, and landed in two splits.
+
+Fixed by normalising on both sides.
+
+---
+
+**Why neither was catchable in-kernel.**
+
+Both were *about the manifest as written to disk*. Inside the notebook,
+`split_df` was consistent with itself at every point that was checked — the
+leakage assertions passed on both runs. The failure only appears when the
+table is read back by a process that does not share the kernel's state.
+
+> **This is the second time the fresh-process readback has paid for itself.**
+> It was added for C-08, where the manifest was never written at all. Here it
+> caught two leaks in work that every other check called clean.
+>
+> **A check that runs in the same process as the thing it checks can only
+> verify self-consistency.** Correctness against what was actually persisted
+> is a different question, and it needs a different process to ask it.
+
+---
+
+**Verified state after both fixes** — 38/38 cells, 0 errors:
+
+```
+split            train  calib  test  test_bandlimited  test_crossdomain
+cls                                                                    
+ambience          1489    206   206               132               459
+animal_distress    204     44    44                 0                 0
+animal_normal     1747    375   375                 0                 0
+chainsaw           507     25    25               141                 0
+gunshot           1748    271   271               121                87
+human_voice       1751    374   374                 0                 0
+vehicle            264     56    56                 0                 0
+
+[PASS] no group straddles splits        0
+[PASS] no path straddles splits         0
+[PASS] every class clears the floor of 25
+[PASS] band-limited stay out of the reported test split
+[PASS] fresh-process readback: 11,352 rows, 7 classes, 5 splits
+```
+
+A standing suite of **29 checks** now lives in
+`tests/verify_prepared_corpus.py` — split integrity both ways, the
+acquisition landing correctly, DEF-10's closure, audio on disk against the
+manifest, and the config contract.
+
+---
+
 ### C-12 · Two errors in one ingest script, both from assuming instead of measuring
 
 *2026-09-20* — caught by verifying the output rather than trusting the writer
