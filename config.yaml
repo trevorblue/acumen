@@ -216,6 +216,27 @@ acoustic:
       intervals, but too small to order 15 arms without the ranking being
       driven by noise rather than by the backbones.
 
+    # `animal_distress` bundles two acoustically unrelated phenomena under one
+    # label: 207 Xeno-Canto bird alarms across 113 species, and 85 Amboseli
+    # elephant calls. A bird alarm and an elephant rumble share the label and
+    # almost no acoustic structure, so one sigmoid output has to cover two
+    # disjoint regions.
+    #
+    # SPLITTING THE CLASS WAS CONSIDERED AND REJECTED. At 15% with the D-29
+    # floor, an `animal_distress_mammal` class would get 35 training clips --
+    # under the floor of 50 -- and the split assertion would fail the run.
+    # Splitting trades one honest problem for an unusable class.
+    #
+    # The remedy is reporting, not relabelling: `rig` already separates them
+    # (xenocanto_alarm vs elephantvoices), so break the class down by rig
+    # whenever it is reported, and never quote a single pooled figure that
+    # describes neither phenomenon.
+    report_split_by_rig: [animal_distress]
+    report_split_by_rig_reason: >
+      two acoustically unrelated phenomena under one label. A pooled score
+      describes neither. Splitting the class is not available -- the mammal
+      half has too few clips to clear the D-29 floor.
+
     report_metrics: [pr_auc, precision_at_fixed_recall, false_alarms_per_sensor_day,
                      ece, inference_ms_per_clip, model_size_mb]
     # Compute cost is a first-class result, not a footnote: on a battery-powered

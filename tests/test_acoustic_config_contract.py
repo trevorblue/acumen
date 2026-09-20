@@ -150,3 +150,24 @@ def test_mixing_covers_the_class_it_exists_for(acoustic):
     assert not ({"ambience", "animal_normal"} & applied), (
         "mixing background into background teaches nothing"
     )
+
+
+def test_bimodal_classes_are_reported_per_rig(acoustic):
+    """`animal_distress` bundles bird alarms and elephant calls.
+
+    Splitting the class is not available: at the D-29 floor the mammal half
+    gets 35 training clips, under the floor of 50, and the run would fail. So
+    the remedy is a reporting rule, and a rule nothing enforces is a rule that
+    gets forgotten (C-06, C-08).
+    """
+    ablation = acoustic["ablation"]
+    per_rig = ablation.get("report_split_by_rig", [])
+    assert "animal_distress" in per_rig, (
+        "animal_distress must be reported per rig -- a pooled figure describes "
+        "neither a bird alarm nor an elephant rumble"
+    )
+    unknown = set(per_rig) - set(acoustic["classes"])
+    assert not unknown, f"report_split_by_rig names non-classes: {sorted(unknown)}"
+    assert ablation.get("report_split_by_rig_reason"), (
+        "state WHY, or the next person deletes the rule as noise"
+    )
