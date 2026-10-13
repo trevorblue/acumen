@@ -18,21 +18,71 @@ acoustic:
   # `backbones:` lists under acoustic.ablation.configs -- the embedding pass
   # reads THIS key to decide what to compute, so a backbone named by an arm
   # but absent here is an arm that cannot run (C-07).
-  backbones: [yamnet, birdnet, perch_v2, beats_bio, clap, panns_cnn14]
+  # beats_bio removed 2026-10-12 (D-36) -- not a transformers
+  # architecture, 1 of 15 arms, scoped out rather than half-built.
+  backbones: [yamnet, birdnet, perch_v2, clap, panns_cnn14]
 
   # Input requirements per backbone. yamnet and birdnet both take the D-01
   # contract directly; perch_v2 does not, and that costs a second cache.
+  # `model_handle` is the string the loader passes to hub.load() /
+  # from_pretrained(). It lives here rather than hardcoded in notebook 03 so a
+  # model that moves or versions up is a one-line change, not a code edit
+  # (C-14: three handles were wrong and nothing could tell until run time).
+  #
+  # `dim` is CHECKED, not trusted: each loader in notebook 03 §4 runs a
+  # one-sample probe and reports the width the model actually returns, and §5
+  # asserts it against this value. A wrong `dim` therefore fails at model-load
+  # time with a message naming this key, not 9,000 clips later.
   backbone_inputs:
-    yamnet:    {sample_rate: 16000, clip_seconds: 3.0, dim: 1024, licence: Apache-2.0}
-    birdnet:   {sample_rate: 48000, clip_seconds: 3.0, dim: 1024, licence: CC-BY-NC-SA-4.0}
-    perch_v2:  {sample_rate: 32000, clip_seconds: 5.0, dim: 1536, licence: Apache-2.0}
-    # clip_seconds null = the model accepts variable-length input
-    beats_bio: {sample_rate: 16000, clip_seconds: null, dim: 768, licence: CC-BY-NC-SA-4.0}
+    # VERIFIED 2026-10-04: tfhub.dev still redirects to Kaggle Models for
+    # assets migrated before 2024-03-18, and yamnet/1 was migrated. The Kaggle
+    # URL is preferred for debuggability; the tfhub one still resolves.
+    yamnet:
+      {sample_rate: 16000, clip_seconds: 3.0, dim: 1024, licence: Apache-2.0,
+       model_handle: "https://www.kaggle.com/models/google/yamnet/TensorFlow2/yamnet/1"}
+
+    birdnet:
+      {sample_rate: 48000, clip_seconds: 3.0, dim: 1024, licence: CC-BY-NC-SA-4.0,
+       model_handle: "birdnetlib-default"}
+
+    # RESOLVED 2026-10-12 (D-35). Perch 2.0's own TensorFlow signature
+    # confirmed every value here: input (None, 160000) float32, and
+    # 160000 / 32000 = exactly 5.0 s; outputs embedding (None, 1536) and
+    # label (None, 14795) for ~15,000 species.
+    #
+    # But that TensorFlow export REFUSES TO RUN ON CPU:
+    #   "The current platform CPU is not among the platforms required by the
+    #    module: [CUDA]"
+    # It was exported from JAX targeting CUDA. This machine has no GPU, so the
+    # TF route is unusable here regardless of handle or version.
+    #
+    # The ONNX export runs on CPU and was verified at 11.2 clips/s (~17 min for
+    # the corpus), input (batch, 160000) -> output (batch, 1536). Loaded via
+    # onnxruntime, not tensorflow_hub -- see notebook 03 section 4.
+    # Format: onnx:<hf-repo>:<filename>
+    perch_v2:
+      {sample_rate: 32000, clip_seconds: 5.0, dim: 1536, licence: Apache-2.0,
+       model_handle: "onnx:sammlapp/Perch_v2_headless:perch_v2_embedding_only.onnx"}
+
+    # beats_bio WAS HERE AND WAS REMOVED 2026-10-12 (D-36).
+    # BEATs is 12 layers / 768-dim / 8 heads / 90M params, so `dim: 768` was
+    # right -- but Microsoft ships BEATs as raw checkpoints from
+    # github.com/microsoft/unilm/tree/master/beats. It is NOT a transformers
+    # architecture, so AutoModel.from_pretrained() cannot load it; it needs a
+    # hand-written loader against Microsoft's own checkpoint format. It
+    # contributed exactly ONE of fifteen ablation arms (`beats_only`) and is
+    # CC-BY-NC-SA. Scoped out rather than attempted and abandoned. See D-36.
+
     # VERIFY dim and sample_rate against the model config before implementing.
     # The model cards do not state them; these are the documented defaults and
     # have NOT been confirmed by loading the weights.
-    clap:        {sample_rate: 48000, clip_seconds: 10.0, dim: 512,  licence: Apache-2.0}
-    panns_cnn14: {sample_rate: 32000, clip_seconds: null, dim: 2048, licence: Apache-2.0}
+    clap:
+      {sample_rate: 48000, clip_seconds: 10.0, dim: 512, licence: Apache-2.0,
+       model_handle: "laion-clap-default"}
+
+    panns_cnn14:
+      {sample_rate: 32000, clip_seconds: null, dim: 2048, licence: Apache-2.0,
+       model_handle: "panns-inference-default"}
 
   # Multi-LABEL, not multi-class: every clip gets an independent 0-1 score per
   # class, so several can be true at once (a gunshot over wind over birdsong).
@@ -179,7 +229,6 @@ acoustic:
       #              licence is CC-BY-NC-SA-4.0 -- non-commercial AND
       #              share-alike. See D-25 before relying on it.
       - {name: perch_only,    backbones: [perch_v2],            fusion: none}
-      - {name: beats_only,    backbones: [beats_bio],           fusion: none}
       - {name: perch_birdnet, backbones: [perch_v2, birdnet],   fusion: early}
       - {name: yamnet_perch,  backbones: [yamnet, perch_v2],    fusion: early}
 

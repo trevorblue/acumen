@@ -11,6 +11,141 @@
 
 ---
 
+## 2026-10-04 — Notebook 03 ran for the first time, and the input contract broke
+
+**Issue.** Notebook 03 had been written but never executed. Running it surfaced
+two environment faults and then a design fault that matters more than either.
+
+**The environment faults.** The kernel was a Microsoft Store Python 3.13, not
+the project venv — the kernelspec's `argv[0]` was a bare `"python"` that
+resolved via PATH (C-16). Fixed to an absolute path. Then, with the right
+kernel, a failed model load left a 46 MB all-zero embedding store on disk that
+`progress_report()` displayed as `0.0%`, indistinguishable from an interrupted
+run (C-14); and the cleanup for *that* half-deleted the store, which crashed
+section 5 on the next run (C-15). Both now repaired and tested.
+
+**The design fault.** `config.yaml` declares six backbones. Four want a sample
+rate or window the 16 kHz / 3.0 s cache cannot supply, and notebook 03 met that
+by upsampling and zero-padding — which satisfies the array shapes while giving
+the model input it was not trained on.
+
+**Reasoning, and two corrections to earlier claims in this session.**
+
+First, the padding is **not a leak**. It is identical for every clip in every
+class, so it cannot carry class information. F-18 was a leak because padding
+was *differential* (78.5% of padded clips were `gunshot`). This was initially
+called a shortcut of the same kind; that was wrong, and notebook 03's own D-28
+note had it right.
+
+Second, the severity was initially estimated by measuring band energy **in the
+cache** — which is capped at 8 kHz and therefore structurally unable to show
+what resampling discarded. Measuring the sources instead gives 1.1–7.1% of
+energy above 8 kHz by class, with a severe tail (`animal_normal` reaches
+99.5%). The conclusion survived, but the method that produced it could not have
+falsified it.
+
+**What the measurements actually found** (F-36, F-37):
+
+| | |
+|---|---|
+| Sources above 16 kHz | **79%** recoverable; 21% permanent, 77% of `chainsaw` |
+| Sources reaching 5.0 s | 61.6% overall, **7.3% of `gunshot`** |
+| Sources reaching 10.0 s | 42.3% overall, **0.6% of `gunshot`** |
+
+**Duration, not sample rate, is the larger problem**, and it lands on the class
+the system exists to detect. `perch_v2` and `clap` see ~93% and ~99% synthesised
+context on `gunshot` regardless of what is done about bandwidth.
+
+**Decision** (D-33, D-34). The ablation runs on clean cached embeddings and
+augmentation trains the selected arm — those are two runs with two input
+pipelines, and the thesis must say so. Per-backbone input is **decoded on the
+fly** rather than cached, because the embedding pass reads each clip once and a
+per-rate cache would cost 37 GB to be read one time. Long windows pad with
+**real train-split ambience**, reusing the mechanism F-18 already justified,
+rather than zeros.
+
+**Consequence that must not be skipped.** Decoding at four rates discards the
+"every clip is exactly 48,000 samples at exactly RMS 0.05" invariant, and that
+invariant is what closed the duration and level shortcuts *by construction*.
+The D-01 contract has to be parameterised on `(sr, sec)` and the verification
+extended per rate **before** anything is re-decoded. Skipped, the shortcuts
+return differently per backbone — harder to detect than the problem being
+fixed.
+
+**A third defect, found by writing the verification rather than by
+reasoning (C-17).** Testing D-34's fix measured the RMS each backbone was
+actually being handed:
+
+```
+yamnet 0.0500 | birdnet 0.0500 | panns_cnn14 0.0500
+perch_v2 0.0387 | clap 0.0274
+```
+
+`adapt()` zero-padded *after* notebook 02 had normalised to RMS 0.05, and
+padding dilutes RMS by the square root of the content fraction —
+`0.05 x sqrt(3/10) = 0.0274` for CLAP exactly. F-19 closed the level shortcut
+by giving RMS **zero variance**; that held within each backbone but broke
+between them, so three arms saw one level and two saw others. A confound that
+is constant within a condition and varies across conditions is invisible to a
+per-arm sanity check, which is why nothing had caught it.
+
+Fixed by the same change, not a separate one: `prepare` normalises **last**,
+after windowing and padding, so the contract is enforced on what the model
+receives rather than on an intermediate. Re-verified on the live path after the
+move to `acoustic/contract.py`: all six backbones at 0.0500, DC below 3e-10,
+exact-silence 0.00%.
+
+The general lesson is recorded with C-17: **assert the contract on the array
+that leaves the pipeline, not the one the cache holds.** Three steps ran after
+the last normalisation and two of them changed the quantity being guaranteed.
+
+**Status.** All of today's findings recorded (F-36, F-37, D-33, D-34, C-14,
+C-15, C-16). Implementation open — see `DEFECT_REGISTER.md` §0 items 6–9.
+
+---
+
+## 2026-09-24 — Supervisor corrections: 15 objectives collapse to 5
+
+**Issue.** The supervisor returned the proposal with 32 markups. Two change the
+shape of the project rather than its prose: *"Too many specific objectives. My
+friend, you can't do all these. Reduce the objectives to about 3-5 major
+objectives by combining related tasks... Many of the current objectives are
+implementation tasks rather than research objectives"*, and a replacement
+general objective given verbatim. He also renamed the study, dropping the
+ACUMEN acronym entirely.
+
+**Reasoning.** He is distinguishing a research objective (a question whose
+answer is not known in advance) from an implementation task (work whose outcome
+is known once it is built). By that test the old O11 (cost-aware alerting),
+O12 (decay formulations), O13 (scenario generator) and O14 (audio-grounded
+simulation) are build steps, not questions. They do not disappear — they become
+the *method* by which the surviving objectives are answered, and they stay in
+Chapter 3.
+
+**Decision.** Five objectives, mapping from the old fifteen:
+
+| New | Old | Theme |
+|---|---|---|
+| 1 | O1 + O2 | calibrated fusion **and** abstention, merged — they are one mechanism, since the abstain threshold is read off the calibrated score |
+| 2 | O3 + O5 | acoustic transfer **and** the backbone ablation, merged — the ablation is how transfer gets attributed |
+| 3 | O6 + O7 | lead-time metric **and** alarm propagation, merged — propagation is measured *in* lead-time terms |
+| 4 | O4 | counterfactual explanation, unchanged |
+| 5 | O8-O15 | robustness under simulated conditions, plus the real-data integration point |
+
+**Consequence not yet actioned.** Objective numbers are referenced across 20
+files (`config.yaml`, `tests/check_objective_readiness.py`,
+`docs/ARCHITECTURE_TIERS.md`, `README.md`, Mission Control, notebooks 01-03).
+Those references also already disagree with the chapter: the chapter listed
+15, the codebase cites numbers up to O28. Renumbering was **not** done in this
+pass — doing it blind would silently repoint assertions that currently pass.
+It needs one deliberate sweep against the table above.
+
+**Status.** Chapter 1 and the front matter rewritten
+(`SU-Thesis-Template-25/Chapter1/chapter1_REVISED.tex`,
+`SU-Thesis-Template-25/frontmatter_REVISED.tex`). Codebase renumbering open.
+
+---
+
 ## 2026-09-15 (later) — Unblocking three sources, and what it did to the numbers
 
 ### Making unreadable data readable, and why that belongs in Phase 2

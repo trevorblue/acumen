@@ -3631,6 +3631,937 @@ C-08's manifest write disappeared.
 
 ---
 
+### C-19 · BirdNET's embedding tensor is pruned by TensorFlow 2.21
+
+*2026-10-13* — two separate defects in one loader, both found by running it
+
+---
+
+**Defect one, mine.** The loader did:
+
+```python
+e = analyzer.embeddings([y])[0] if hasattr(analyzer, "embeddings") else ...
+```
+
+`TypeError: 'list' object is not callable`. `Analyzer.embeddings` **is a list
+attribute, not a method**, so the `hasattr` guard passes and the call fails.
+Written from documentation, never executed — exactly the risk C-14 recorded
+against three handles, here realised in a call signature instead.
+
+**Defect two, not mine.** `birdnetlib._return_embeddings` reads the tensor at
+`output_layer_index - 1`. That index is **correct**: 545,
+`model/GLOBAL_AVG_POOL/Mean`, shape `(N, 1024)`, confirmed by walking all 567
+tensors in the interpreter. But reading it raises
+
+```
+ValueError: Tensor data is null. Run allocate_tensors() first
+```
+
+even immediately after `allocate_tensors()`. **TensorFlow 2.21's TFLite prunes
+intermediate tensors that are not graph outputs**, so the embedding layer is
+computed and discarded before anything can read it. Walking the tensor list
+shows this directly — index 545 and 544 report `unreadable` while every other
+1024-wide tensor reads fine.
+
+So birdnetlib is not wrong; the runtime changed underneath it.
+
+**Fix.** Drive the interpreter directly with
+`experimental_preserve_all_tensors=True`, which keeps intermediates
+materialised, and read index `output_layer_index - 1` exactly as birdnetlib
+intends. The `Analyzer` is still constructed, because it locates and downloads
+the model files.
+
+```
+model : BirdNET_GLOBAL_6K_V2.4_Model_FP32.tflite
+tensor: idx 545 -> (1, 1024) float32, finite, range [0.000, 1.984]
+batch : (4, 1024)
+speed : 10.3 clips/s -> ~18 min for 11,352 (model only)
+```
+
+**Defect three, caused by fixing defect two.** With
+`experimental_preserve_all_tensors=True` the interpreter keeps **all 567**
+intermediate tensors materialised, so memory scales with batch size. At the
+notebook's `BATCH = 16` the process died with **exit code 139 -- a segfault**,
+on 7.68 GB. The standalone probe had used batch 4 and survived, which is why
+the first fix looked complete.
+
+The loader now chunks internally at 4 and concatenates, so the notebook-wide
+`BATCH` can stay sensible for the other backbones and only birdnet pays for the
+preservation flag. The input tensor is still resized only when the chunk size
+changes, not per clip.
+
+**Verified end to end from the notebook:** 32/32 clips, dim 1024, 0 all-zero,
+and the fresh-process readback passes alongside the two completed backbones.
+
+**Worth noting for the thesis.** The embedding this produces is BirdNET's
+global average pool, the same vector its own classifier consumes — not a
+re-derivation. The difference from birdnetlib's path is purely how the tensor
+is retrieved.
+
+---
+
+### C-21 · `find_spec` says a module exists, not that it imports
+
+*2026-10-13* — the isolation in D-37 worked; the check on it did not
+
+---
+
+With `clap` isolated in its own venv, the full run died immediately:
+
+```
+ImportError: Unable to find a usable engine; tried using: 'pyarrow', 'fastparquet'.
+```
+
+But the environment check written when that venv was built had reported
+`pyarrow present`. Both are true:
+
+```
+pyarrow IMPORT FAILS: ImportError
+  pyarrow requires NumPy 2.0 or newer, found 1.26.4
+```
+
+**`importlib.util.find_spec` locates the module on disk. It does not import
+it.** `pyarrow` 26.0.0 was installed and present; it simply refuses to import
+against the numpy 1.26.4 that `laion-clap` pinned. A compiled package can be
+installed and unusable at the same time, and `find_spec` cannot tell the
+difference.
+
+**This is the §4.1 preflight's weakness, hit somewhere else.** C-20 already
+recorded that the preflight *"reports whether a module imports; it cannot
+report whether it works"*. That was understated: it does not even report
+whether a module imports. It reports that a file is on the path.
+
+**Fix for this instance:** `pyarrow<19`, which supports numpy 1.x.
+
+```
+pyarrow 18.1.0 -> imports OK
+manifest reads: 11352 rows
+```
+
+**Fix for the general case:** when checking an environment, import the module
+rather than locating it. `find_spec` is the right tool for the §4.1 preflight,
+because importing TensorFlow and Torch to decide whether to import them is
+expensive and the loaders fail loudly anyway. It is the wrong tool for
+verifying a freshly built environment, where the whole question is whether a
+version resolution left something broken.
+
+**The isolation itself was sound.** `acumen-embed` kept numpy 2.4.6 and
+TensorFlow 2.21 throughout, and the four backbones completed:
+
+```
+yamnet       11,352/11,352  dim 1024
+birdnet      11,352/11,352  dim 1024
+perch_v2     11,352/11,352  dim 1536
+panns_cnn14  11,352/11,352  dim 2048
+```
+
+What broke was a **second-order consequence inside the isolated venv** —
+numpy went down, and a package nothing had asked about went with it. Isolating
+a dependency conflict does not contain its effects within the thing you
+isolated; it moves them.
+
+---
+
+### C-20 · panns_inference shells out to `wget`, which Windows does not have
+
+*2026-10-13* — import-time failure, before any project code runs
+
+---
+
+`import panns_inference` fails:
+
+```
+FileNotFoundError: ~/panns_data/class_labels_indices.csv
+  panns_inference/config.py line 16
+```
+
+`config.py` fetches that file **at import time** with
+
+```python
+os.system('wget -O "{}" "http://storage.googleapis.com/.../class_labels_indices.csv"')
+```
+
+`'wget' is not recognized as an internal or external command` — it is not a
+Windows utility. `os.system` does not raise on failure, so the download
+silently does nothing and the next line opens a file that was never written.
+`inference.py` does the same for the 300 MB Cnn14 checkpoint from Zenodo.
+
+Neither is a dependency problem, and neither shows up in `pip install` output:
+the package installs cleanly and fails only when imported.
+
+**Fix.** Provision `~/panns_data/` with `urllib.request` instead:
+
+```
+class_labels_indices.csv   14,675 bytes   (AudioSet labels)
+Cnn14_mAP=0.431.pth        ~300 MB        (Zenodo record 3987831)
+```
+
+Note also `AudioTagging(device='cuda')` is the default signature — the loader
+passes `device="cpu"` explicitly, which matters on this machine.
+
+**General point.** Two of five backbones failed on first execution for reasons
+that had nothing to do with the model, the audio or the contract: a list
+mistaken for a method, a pruned tensor, and a Unix tool assumed present. None
+was visible from reading documentation, and none would have been caught by any
+check that did not actually load the model. The §4.1 preflight reports whether
+a module *imports*; it cannot report whether it *works*.
+
+---
+
+### C-18 · Decoding from source needed ffmpeg, and notebook 03 never provisioned it
+
+*2026-10-05* — found by running the notebook in the embed kernel, not by a script
+
+---
+
+With TensorFlow installed and `yamnet` READY, §5 loaded the model, opened the
+store, and then died on the first batch:
+
+```
+[yamnet] model ready in 28s
+[yamnet] 64 to compute (0 already done), dim=1024, 16000 Hz, 3.0 s
+[yamnet] FAILED -- NoBackendError:
+```
+
+`NoBackendError` is audioread reporting that it has no decoder. **Notebook 03
+had never needed one.** Before D-34 it read `outputs/prep/cache/*.npy`, which
+is a numpy array and needs no decoding at all. §3.1 reads the *originals*, so
+mp3 and m4a now go through audioread, which needs ffmpeg on PATH — and only
+notebook 02 provisions it.
+
+**Why a standalone script did not catch this.** The verification I had written
+picked a 48 kHz `gunshot`, which happened to be a `.wav`. soundfile handles
+`.wav` natively, so ffmpeg was never exercised. The notebook samples 64 clips
+at random and hit an mp3 immediately. **A test that selects its own inputs can
+agree with the code about which inputs matter.**
+
+**Fix.** `ensure_ffmpeg()` copied into notebook 03 §1 — the same function
+notebook 02 uses, including the vendored `tools/ffmpeg/ffmpeg.exe` fallback and
+the `imageio-ffmpeg` provisioning path. It must be in §1 specifically:
+**audioread scans PATH for decoders once and caches the result**, so adding
+ffmpeg after librosa has decoded anything is invisible. That same mistake in
+notebook 02 silently cost 81 `.m4a` files, every one in `animal_distress`, the
+thinnest class (D-18, F-17). §1 also now raises if ffmpeg cannot be found at
+all, rather than letting the run reach §5 and fail there.
+
+**Verified after the fix**, in the `ACUMEN embed (TF + ONNX)` kernel:
+
+```
+ffmpeg    : ...\tools\ffmpeg\ffmpeg.exe
+[yamnet] DONE 64/11,352 in 0.1 min
+[PASS] yamnet: 64/11,352 rows, dim=1024, 0 all-zero of 64 sampled
+[PASS] row order is the manifest sorted by clip_id (11,352 rows)
+```
+
+That is the first time any backbone in this project has produced a real
+embedding, and the first time §6's fresh-process readback has had real data to
+check.
+
+**Note on the store state after the failure.** `yamnet.npy` was left with 0
+rows done — and unlike C-14 that is *correct*, not phantom: the model really
+had loaded, so `open_store` ran legitimately and `0.0%` described the truth.
+The C-14 reordering is what makes the difference readable.
+
+---
+
+### C-17 · Zero-padding diluted RMS differently for each backbone
+
+*2026-10-04* — found by the test written to verify D-34's fix
+
+---
+
+Verifying the decode path turned up a third defect in the old
+upsample-the-cache route, separate from the empty spectrum (F-36) and the
+synthesised context (F-37). Measured RMS of what each backbone was being
+handed:
+
+```
+backbone       window   content   RMS handed over
+yamnet          3.0 s     100%    0.0500
+birdnet         3.0 s     100%    0.0500
+panns_cnn14     3.0 s     100%    0.0500
+perch_v2        5.0 s      60%    0.0387
+clap           10.0 s      30%    0.0274
+```
+
+**`adapt()` zero-padded *after* notebook 02 had normalised to RMS 0.05.**
+Padding adds samples of zero energy while leaving the signal untouched, so the
+measured RMS falls by the square root of the content fraction:
+`0.05 × sqrt(3/10) = 0.0274` for CLAP, exactly the observed value.
+
+**Why this matters more than it looks.** F-19 and D-16 closed the level
+shortcut by giving RMS *zero variance* across the corpus — level cannot predict
+class because every clip has the same level. That guarantee survived here
+**within** each backbone, but `adapt()` broke it **between** backbones: three
+arms received 0.0500, one 0.0387, one 0.0274. Any difference in arm performance
+attributable to input level would have been read as a difference between
+backbones. A confound that is constant within a condition and varies across
+conditions is exactly the kind that a per-arm sanity check cannot see.
+
+**Already fixed by D-34**, and not by a separate patch: `prepare_at` applies
+`normalise_rms` as the final step *after* windowing and padding, so the
+contract is enforced on what the model actually receives rather than on an
+intermediate. Verified at all six backbone shapes: RMS 0.0500 within 1e-4,
+exact-silence fraction below 1%, DC below 1e-3, lengths exact.
+
+**Lesson.** The D-01 contract has to be asserted on the array that *leaves* the
+pipeline, not on the one the cache holds. Three steps ran after the last
+normalisation — resample, crop/pad, hand to the model — and two of them changed
+the quantity being guaranteed.
+
+---
+
+### D-35 · Perch 2.0 runs through ONNX, because its TensorFlow export is CUDA-only
+
+*2026-10-12* — decided after probing the model itself
+
+---
+
+`perch_v2` could not be loaded. Resolving why took three steps, and the
+conclusion was not the one the first two suggested.
+
+**Step 1 — the version looked wrong.** `bird-vocalization-classifier/8` loads
+on CPU and returns a **1280-d** embedding, against config's 1536. Versions 5,
+6 and 7 are 404. 1280 is Perch 1.x; config was written for Perch 2.0.
+
+**Step 2 — the right artefact exists under a different variation.**
+`.../TensorFlow2/perch_v2/1` loads, and its signature confirms every value in
+`config.yaml` from the model itself:
+
+```
+in   inputs             (None, 160000) float32   <- 160000 / 32000 = exactly 5.0 s
+out  embedding          (None, 1536)             <- config's dim
+out  label              (None, 14795)            <- ~15,000 species
+out  spatial_embedding  (None, 16, 4, 1536)
+out  spectrogram        (None, 500, 128)
+```
+
+So `sample_rate: 32000`, `clip_seconds: 5.0` and `dim: 1536` were all correct,
+confirmed against the artefact rather than against documentation.
+
+**Step 3 — it still would not run, and no handle fixes it.**
+
+```
+The current platform CPU is not among the platforms required by the
+module: [CUDA]
+```
+
+Perch 2.0's TensorFlow export was produced from JAX **targeting CUDA**. The
+requirement is compiled into the published file. This machine is CPU-only
+(7.68 GB, Intel integrated graphics), so the TF route is unusable here
+regardless of version string, calling convention or loader code. That is worth
+stating plainly because the first two steps both looked like fixable
+configuration problems and neither was.
+
+**Decision: load Perch 2.0 from its ONNX export.**
+`sammlapp/Perch_v2_headless` / `perch_v2_embedding_only.onnx`, embedding head
+only, no classifier. Verified on this CPU:
+
+```
+inputs : [('inputs', ['batch', 160000], 'tensor(float)')]
+outputs: [('embedding', ['batch', 1536], 'tensor(float)')]
+11.2 clips/s  ->  ~17 min for 11,352 clips
+```
+
+**The alternative was Perch 1.x** (`bird-vocalization-classifier/8`, 1280-d),
+which loads through plain `tensorflow_hub` with one config line changed and no
+new runtime. Rejected: Perch 2.0 is state of the art on BirdSet and BEANS and
+is the arm most likely to win the ablation, so accepting the previous
+generation to avoid one dependency would weaken the comparison the transfer
+objective exists to make.
+
+**Costs accepted.** A third runtime (`onnxruntime`) alongside TensorFlow and
+Torch, and a model fetched from a community re-export rather than from Google
+directly. The second is the one to state in the thesis: the weights are Perch
+2.0's, but the artefact is third-party. `_probe_dim` checks the width it
+actually returns against config at load time, so a wrong file fails
+immediately rather than after 11,352 clips.
+
+**Handle format** in `config.yaml` is `onnx:<hf-repo>:<filename>`, parsed by
+`load_perch_v2`, so swapping the export is a config edit and not a code edit.
+
+---
+
+### D-37 · CLAP runs in its own environment, because it downgrades numpy
+
+*2026-10-13* — predicted, then confirmed with `pip install --dry-run`
+
+---
+
+`laion-clap` was flagged from the start as the dependency most likely to
+conflict. Checking before installing, rather than installing and inspecting the
+wreckage:
+
+```
+pip install --dry-run laion-clap
+Would install ... laion_clap-1.1.7 numpy-1.26.4 transformers-5.19.0 ...
+                                   ^^^^^^^^^^^^
+```
+
+It downgrades **numpy 2.4.6 -> 1.26.4**. That sits underneath TensorFlow 2.21
+and all four backbones already working in `acumen-embed`:
+
+| backbone | status at the time |
+|---|---|
+| `yamnet` | 11,352/11,352 COMPLETE |
+| `perch_v2` | 11,352/11,352 COMPLETE |
+| `birdnet` | running |
+| `panns_cnn14` | loads, 2048-d verified |
+
+**Decision: a third environment, `C:\Users\Admin\acumen-clap`.**
+
+```
+.venv          notebooks 01-02, the manifest, the test suites   numpy 2.4.6
+acumen-embed   yamnet, birdnet, perch_v2, panns_cnn14           numpy 2.4.6
+acumen-clap    clap only                                        numpy 1.26.4
+```
+
+**This costs nothing architecturally, because the design already assumed it.**
+Embeddings are plain `.npy` arrays and the row order is fixed by sorting the
+manifest on `clip_id` (§1.1), so any environment can write a store and any
+other can read it. That is the same reasoning that put the ML stack outside
+`.venv` in the first place — stated then as *"embeddings are plain .npy, so a
+separate venv can write them and this kernel can read them back"*. CLAP is the
+case that reasoning was written for.
+
+**The alternative was dropping CLAP**, which costs 2 of 14 arms
+(`clap_zeroshot`, `yamnet_clap`). Rejected: `clap_zeroshot` is the only arm
+that trains no head at all, scoring by cosine similarity against the seven
+prompts in `config.yaml`, and it is the open-world component's acoustic half.
+Losing it would remove the only arm that can say anything about a sound never
+seen in training.
+
+**Operational note.** `acumen-clap` also sits at a short path for the same
+reason `acumen-embed` does: TensorFlow's bundled headers once pushed a path to
+264 characters against Windows' 260 limit, and the repo path is long.
+
+**What this does NOT excuse.** Three environments is three chances for a
+version to drift unnoticed. Each store's `_meta.json` records the contract and
+handle that produced it, and §6's fresh-process readback checks shape, dtype,
+finiteness and row order regardless of which environment wrote the file. The
+isolation is safe because the verification does not trust the writer.
+
+---
+
+### D-36 · beats_bio is removed from the study
+
+*2026-10-12* — scoped out rather than half-built
+
+---
+
+BEATs was one of six declared backbones. `AutoModel.from_pretrained` could not
+load it, and no checkpoint id fixes that: **BEATs is not a transformers
+architecture.** Microsoft publishes it as raw checkpoints from
+`github.com/microsoft/unilm/tree/master/beats`, so a working loader means
+hand-written code against Microsoft's own checkpoint format, not a handle.
+
+**What it was worth.** Exactly **one of fifteen** ablation arms (`beats_only`).
+Licence CC-BY-NC-SA-4.0 — non-commercial and share-alike. It was also the only
+other 16 kHz-native backbone besides `yamnet`, so it would have needed no rate
+adaptation; that was the one real argument for keeping it.
+
+**The two options, stated honestly.**
+
+| | Cost | Risk |
+|---|---|---|
+| Drop it | 1 arm of 15; the core 7 arms untouched | none |
+| Build a custom loader | an hour-plus against an unfamiliar checkpoint format, with torch and transformers needed to test | may not work, and the time is unrecoverable if it does not |
+
+**Decision: drop it.** One arm in fifteen does not justify open-ended work on a
+non-standard format, and *"BEATs was excluded because no transformers-compatible
+bioacoustic checkpoint was available within scope"* is a cleaner sentence in a
+thesis than reporting an arm that failed to load. Attempting it and abandoning
+it halfway would have been the worst of the three outcomes.
+
+**What changed.** `config.yaml`: removed from `backbones`, from
+`backbone_inputs`, and the `beats_only` arm deleted — **the study is now 14
+arms across 5 backbones**. Notebook 03: `load_beats_bio` removed, `LOADERS`
+and `REQUIRES` updated. All replaced by comments stating what was there and
+why it went, so the absence is legible rather than mysterious.
+
+This also clears the one standing failure in `verify_prepared_corpus.py`
+("model handles resolved"), which existed to fail while `beats_bio`'s handle
+was `UNRESOLVED`.
+
+---
+
+### D-34 · Per-backbone input is decoded on the fly, not cached
+
+*2026-10-04* — the remedy for F-36 and F-37
+
+---
+
+Four of six backbones want a sample rate or a window the 16 kHz / 3.0 s cache
+cannot supply. Upsampling and zero-padding satisfied the shapes while starving
+the models (F-36, F-37). Two ways to supply real input:
+
+| | Extra disk | |
+|---|---|---|
+| A cache per backbone requirement | **37 GB** | 48k/3s 6.1 GB, 32k/3s 4.1 GB, 32k/5s 6.8 GB, 48k/10s 20.3 GB |
+| Decode during the embedding pass | **0 GB** | source → adapt → embed → store only the embedding |
+
+**Decision: decode on the fly.** A cache exists so repeated training epochs do
+not re-decode the same audio. The embedding pass reads each clip **exactly once
+per backbone**, so a 37 GB intermediate would be written to be read one time.
+Decoding costs perhaps 20–60 min per backbone over 11,352 clips, against 30 min
+to several hours of model inference — it is not the bottleneck. Total stored
+output stays **299 MB**.
+
+**The 16 kHz cache is kept, unchanged.** It is the canonical artefact: it serves
+`yamnet` and `beats_bio` natively, it is what `verify_prepared_corpus.py`
+checks, and it is what makes notebook 02's guarantees auditable. Nothing about
+D-01 is withdrawn.
+
+**Four consequences, each with its own remedy.**
+
+1. **The D-01 invariant stops being one number.** The cache guarantees every
+   clip is exactly 48,000 samples at exactly RMS 0.05, DC removed — zero
+   variance, which closed the duration and level shortcuts *by construction*
+   rather than by measurement. Decoding at four rates makes the invariant
+   `sr × sec` samples per backbone. **The contract must be parameterised on
+   `(sr, sec)` and the verification extended per rate**, before any re-decode
+   rather than after: skipped, the shortcuts return *differently per backbone*,
+   which confounds the ranking in a way no single probe catches.
+
+2. **Long windows pad with real ambience, not zeros.** F-37: `gunshot` sources
+   reach 5 s in 7.3% of cases and 10 s in 0.6%. `window_fixed` already solves
+   this shape of problem for the sub-3 s case with a 40-clip ambience pool at
+   randomised gain and position (F-18). Extended to 5 s and 10 s with both
+   existing constraints intact: backgrounds from the **train split only**
+   (D-32) and the pool **rate-matched** to the backbone.
+
+3. **`clip_id` identifies a window, not a waveform.** `sha1(path|win)` is
+   stable, but the samples it yields now depend on the rate requested. The
+   embedding store records the `(sample_rate, clip_seconds)` that produced it,
+   so `yamnet.npy` carries "16000 Hz / 3.0 s". Decoding on the fly helps here:
+   no ambiguous intermediate file exists on disk at all.
+
+4. **Decode determinism is re-exposed.** The cache froze one decode per mp3 and
+   m4a. Decoding per run reintroduces ffmpeg-version sensitivity, which matters
+   for a reproducibility claim. The ffmpeg version is recorded beside the
+   embeddings.
+
+**What is still not fixed, and belongs in the thesis as a limitation:** the 21%
+of clips whose source is already at or below 16 kHz gain no bandwidth (77% of
+`chainsaw`), and `gunshot`'s short sources mean `perch_v2` and `clap` see mostly
+synthesised context on that class even with ambience padding.
+
+---
+
+### C-16 · The notebook ran on a Microsoft Store Python, not the project venv
+
+*2026-10-04* — `ModuleNotFoundError: No module named 'yaml'` in cell 1
+
+---
+
+Notebook 03's setup cell failed on `import yaml` while `numpy` and `pandas` on
+the two lines above it imported fine. That combination is the diagnosis: the
+kernel was not the project environment.
+
+The culprit was the kernelspec at
+`.venv/share/jupyter/kernels/python3/kernel.json`:
+
+```json
+"argv": ["python", "-m", "ipykernel_launcher", "-f", "{connection_file}"]
+```
+
+**`argv[0]` is a bare `python` with no path**, so it resolves against whatever
+PATH launches the kernel. From an activated shell that is `.venv`; from VS
+Code's Jupyter extension it fell through to the Microsoft Store
+`PythonSoftwareFoundation.Python.3.13` under `AppData/Local/Microsoft/WindowsApps`,
+which carries `numpy` and `pandas` but not `PyYAML`, `librosa`, `soundfile` or
+`pyarrow`. The notebook had never been on the project interpreter.
+
+**This also explains why the first diagnosis was wrong.** Reproducing the
+failure from an activated shell ran it in `.venv`, which *has* `yaml`, so the
+run proceeded to the next error — the missing TensorFlow — and that was reported
+as the cause. Both errors were real and sequential; the environment the
+reproduction ran in was not the environment that failed.
+
+**Fix.** `argv[0]` rewritten to the absolute `.venv` interpreter, display name
+changed to `Python 3 (ACUMEN .venv)` so the picker is unambiguous, original kept
+as `kernel.json.bak`. All four registered kernels re-checked; none now has a
+relative `argv[0]`:
+
+```
+python3     Python 3 (ACUMEN .venv)    3.11.9 | ALL PRESENT
+acumen      ACUMEN (.venv)             3.11.9 | ALL PRESENT
+dsa8401     Python (dsa8401)           3.11.9 | librosa,soundfile,pyarrow
+python311   Python 3.11                3.11.9 | ALL PRESENT
+```
+
+`dsa8401` belongs to an unrelated project and would pass `import yaml` before
+failing later on `librosa` — a worse failure, because it is further from its
+cause.
+
+**Lesson for diagnosis, not just for this bug:** when a notebook fails on an
+import, establish *which interpreter the kernel is* before reproducing
+anything. A reproduction in a different environment answers a different
+question.
+
+---
+
+### F-37 · Duration, not sample rate, is what breaks perch_v2 and clap on gunshot
+
+*2026-10-04* — header read of every source file's duration
+
+---
+
+Re-decoding from source fixes sample rate (F-36). It cannot fix **duration**:
+if the source recording is shorter than the window a model wants, there is no
+more audio in the file to take. Measured against each backbone's required
+window:
+
+```
+source >=  3.0 s :  9,654 / 11,273  (85.6%)   yamnet, birdnet, panns, beats
+source >=  5.0 s :  6,945 / 11,273  (61.6%)   perch_v2
+source >= 10.0 s :  4,772 / 11,273  (42.3%)   clap
+```
+
+**Per class, and this is the finding:**
+
+```
+class              >=10s    >=5s
+gunshot             0.6%    7.3%
+human_voice        26.0%   64.2%
+vehicle            43.9%   97.9%
+ambience           57.5%   62.3%
+animal_distress    66.9%   80.4%
+animal_normal      73.2%   95.3%
+chainsaw           77.8%  100.0%
+```
+
+**`gunshot` reaches 5 s in 7.3% of cases and 10 s in 0.6%.** Gunshots are short
+events and the source corpora ship them as short files — `kaggle_firearms58`
+is 1,450 clips of exactly 0.5 s (F-18). So `perch_v2` receives ~93% invented
+input on `gunshot` and `clap` receives ~99%, **no matter what is done about
+sample rate**, and `gunshot` is the class the system exists to detect.
+
+This is larger than the bandwidth problem. Bandwidth costs 1-7% of energy on
+average (F-36 revision); this costs 93-99% of the *window* on the primary
+class, for two of six backbones.
+
+**Remedy, and the machinery already exists.** Notebook 02 solved this for the
+<3 s case: `window_fixed` pads short clips with **real ambience** from a
+40-clip pool at randomised gain and position, not digital silence — that was
+F-18's fix, and D-28 records why zeros were acceptable only because the pad was
+constant across classes. Extend the same mechanism to the long windows: when a
+model wants 10 s and the source holds 2 s, surround the event with real
+ambience rather than zeros. Two constraints carry over unchanged:
+
+- backgrounds from the **train split only** (D-32's leak guard — 268 of 915
+  candidate background clips sit in calib or test)
+- the ambience pool must be **rate-matched** to the backbone
+
+**If that is not done**, `perch_v2` and `clap` should be dropped from the
+`gunshot` ranking and reported only on classes whose sources are long enough
+(`chainsaw` 100%/77.8%, `animal_normal` 95.3%/73.2%, `vehicle` 97.9%/43.9%).
+Reporting a pooled gunshot figure for an arm that saw 99% synthetic context
+describes the padding, not the backbone.
+
+**Note also that 14.4% of sources do not even reach 3.0 s**, which is the
+existing 1,619-clip padded population (F-18) seen from the source side rather
+than the cache side. The two numbers agree.
+
+*Method: `soundfile.info` frames/samplerate per distinct source path, mapped
+back to clips. 79 of 10,396 files unreadable by soundfile (all `.m4a`,
+readable via the ffmpeg path) and excluded.*
+
+---
+
+### F-36 · 79% of clips can recover real bandwidth; chainsaw can only recover 23%
+
+*2026-10-04* — header read of all 10,317 readable source files
+
+---
+
+The cache is 16 kHz, so its Nyquist is 8 kHz: nothing above 8 kHz exists in any
+cached clip. Four of six backbones want a higher rate, and notebook 03 was
+meeting that by upsampling, which fills the duration but invents no spectrum.
+The question that decides whether re-decoding from source is worth anything is
+**how many source recordings actually hold content above 8 kHz.**
+
+```
+ source rate    files    clips   clips %   recover?
+       8,000    1,088    1,809     16.0%   no
+      11,025        2        2      0.0%   no
+      16,000      556      556      4.9%   no
+      22,050        9        9      0.1%   YES
+      24,000       62       62      0.5%   YES
+      32,000        2        2      0.0%   YES
+      44,100    3,317    3,413     30.3%   YES
+      48,000    5,253    5,392     47.8%   YES
+      96,000       15       15      0.1%   YES
+     384,000       13       13      0.1%   YES
+
+above 16 kHz : 8,906  (79.0%)
+<= 16 kHz    : 2,367  (21.0%)
+```
+
+**79% is recoverable. The 21% is permanent** — for those clips, upsampling and
+re-decoding produce the identical empty band, because the original recording
+never held anything above 8 kHz (or 4 kHz, for the 1,809 clips at 8 kHz).
+
+**And it is very unevenly distributed across classes:**
+
+| class | source above 16 kHz |
+|---|---|
+| `animal_normal` | 2,425 / 2,431 — 99.8% |
+| `human_voice` | 2,493 / 2,499 — 99.8% |
+| `animal_distress` | 280 / 281 — 99.6% |
+| `vehicle` | 369 / 376 — 98.1% |
+| `gunshot` | 1,808 / 2,498 — 72.4% |
+| `ambience` | 1,369 / 2,490 — 55.0% |
+| **`chainsaw`** | **162 / 698 — 23.2%** |
+
+`chainsaw` is the problem: **77% of its clips can never exceed 8 kHz**, because
+they are AudioMoth field recordings sampled at 8 kHz — the same material that
+justifies the `test_bandlimited` split existing. Of the four classes the
+ablation ranks on (`gunshot`, `human_voice`, `animal_normal`, `ambience`),
+`ambience` at 55% is the weak one.
+
+**Consequence.** Re-decoding per backbone is worth doing — it recovers real
+spectrum for four fifths of the corpus — but it is a **partial** fix, and the
+residual is itself a limitation to state: after re-decoding, a 48 kHz backbone
+still receives a hard-empty band above 8 kHz for 21% of clips overall and for
+77% of `chainsaw`. Any per-class result on `chainsaw` therefore carries a
+bandwidth caveat that `human_voice` does not.
+
+**Separately, CLAP's 10 s window is not a bandwidth problem and re-decoding
+does not fix it.** Clips are 3 s of event. The manifest records `centre`, so a
+genuine 10 s window can be extracted wherever the source recording is long
+enough; where it is not, CLAP keeps its zero pad and should be reported apart
+from the arms that do not.
+
+**REVISION, same day: the severity above is overstated.** The recoverable
+percentages are correct, but they count *clips*, not *information*. Measuring
+where each class actually keeps its spectral energy (150 cached clips per
+class, FFT, energy share per band) gives:
+
+```
+class                0-.5k   .5-1k    1-2k    2-4k    4-6k    6-8k      >4k
+chainsaw             71.5%   11.4%    7.4%    6.7%    2.2%    0.9%     3.1%
+human_voice          78.6%   14.1%    3.7%    2.3%    1.0%    0.3%     1.3%
+vehicle              75.5%    8.4%    7.2%    5.1%    2.8%    0.9%     3.8%
+gunshot              47.2%   14.8%   14.3%   17.1%    4.4%    2.3%     6.7%
+animal_normal        38.3%    6.6%   13.2%   28.2%    9.8%    4.0%    13.8%
+animal_distress      37.3%    5.3%   11.3%   24.1%   15.8%    6.2%    22.0%
+ambience             30.8%    7.8%   10.6%   26.8%   18.1%    5.9%    24.0%
+```
+
+**All four threat classes keep the bulk of their energy below 1 kHz** —
+`chainsaw` 71.5% under 500 Hz (the engine fundamental), `human_voice` 78.6%,
+`vehicle` 75.5%. Above 4 kHz they hold 1.3% to 6.7%. This agrees with the
+independent bandwidth probe at **+1.5%** (D-02), which is why `band_limit` was
+already marked *recommended, not required*.
+
+So `chainsaw`'s 23% recoverability, flagged above as the worst case, costs much
+less than it appears: 77% of its clips are capped at 4 kHz, but only 3.1% of
+its energy sits above 4 kHz.
+
+**Where it does still matter.** Energy share is not discriminative value — a
+band can hold 2% of the power and still be what separates two classes (a
+gunshot's high-frequency crack against a chainsaw's). And the two classes with
+real high-frequency content are the two already weakest: `animal_distress`
+(22% above 4 kHz — and the bird-alarm half of that bimodal class is precisely
+the high-frequency half) and `ambience` (24%, one of the four ranked classes,
+and only 55% recoverable).
+
+**Net:** re-decoding per backbone moves from *"must fix before the ablation can
+be trusted"* to *"worth doing, and now quantified"*. `yamnet` should be run
+first regardless, being the only backbone at 100% time and 100% band.
+
+*Method: `soundfile.info` header read, one per distinct source path, weighted
+by clip count. 79 of 10,396 files were unreadable and are excluded. Band
+energies from `np.fft.rfft` on Hanning-windowed cached clips, 150 per class,
+seed 0.*
+
+---
+
+### C-15 · A half-deleted store crashed section 5, and the cleanup caused it
+
+*2026-10-04* — self-inflicted while clearing the C-14 phantom store
+
+---
+
+Clearing the C-14 phantom store ran
+
+```
+rm -f outputs/embeddings/yamnet.npy outputs/embeddings/yamnet_done.npy
+```
+
+`yamnet_done.npy` was deleted. **`yamnet.npy` was not** — the live Jupyter
+kernel still had it memory-mapped, and Windows refuses to unlink a mapped
+file (`Device or resource busy`). `rm` reports the failure and carries on, so
+the pair was left half-deleted, and that is the one state `open_store` could
+not survive:
+
+```python
+if arr_p.exists():                      # True  -- the array survived
+    arr = open_memmap(arr_p, mode="r+")
+    done = np.load(done_p)              # FileNotFoundError -- mask is gone
+```
+
+**The array and its mask are one unit, and the code treated the array's
+existence as proof of the pair's existence.** Same assumption shape as C-08:
+one artefact's presence taken as evidence about another's.
+
+**Fix.** `open_store` now handles both orphan states explicitly:
+
+- **Orphan array** (array, no mask) — deleted and recomputed. This is the
+  *correct* reading, not just the convenient one: zeros are a valid embedding,
+  so without the mask the array's contents cannot be distinguished from never
+  written. The mask is the only record of which rows are real.
+- **Orphan mask** (mask, no array) — mask discarded, reporting how many rows
+  it falsely claimed.
+
+Both print a loud warning rather than repairing silently. `progress_report()`
+gained `ORPHAN ARRAY` / `ORPHAN MASK` states, because the old output called a
+lone array `not started`, which is the exact misreading C-14 was about. Shape
+mismatches on either file now name `config.yaml`'s `dim` key as a possible
+cause alongside a changed manifest.
+
+**Verified** by building each orphan state deliberately and checking the
+repair — 3/3, store directory left clean. The test runs the notebook's own
+cells, not a copy of them.
+
+**Operational note.** A store file cannot be deleted while any kernel has it
+mapped. Restart the kernel first, then delete, then confirm *both* files are
+gone — checking only the one you cared about is how this happened.
+
+---
+
+### D-33 · The ablation runs on clean embeddings; augmentation trains the winner
+
+*2026-10-04* — resolving a contradiction inside `NOTEBOOK_02_HANDOFF.md` §5
+
+---
+
+§5 was titled **"What notebook 03 must do"** and listed eight requirements.
+Two of them cannot both be satisfied:
+
+- *Frozen backbones, embeddings cached once* (D-11, D-12)
+- *Apply `random_gain` / `band_limit` / codec augmentation **per epoch***
+  (D-16, D-02, the §6 codec remedy)
+
+Augmentation acts on the **waveform**, upstream of the backbone. If the
+waveform changes every epoch then so does the embedding, so it cannot be
+computed once and cached. The document asked for both in one notebook and
+nothing had ever tried to run it, so the conflict went unnoticed — the same
+shape of defect as C-06 and C-07, where configuration no code exercised was
+configuration nothing validated.
+
+**Only one is available at a time.**
+
+| | Gets you | Costs you |
+|---|---|---|
+| Cached embeddings | 15 arms for the price of ~3 | no per-epoch waveform augmentation |
+| Per-epoch augmentation | the invariance D-16 and DEF-3 exist for | 6 backbones × 5 seeds × 15 arms re-run every epoch — infeasible on CPU, 7.68 GB, no CUDA |
+
+**Decision: both, in sequence, not at once.**
+
+1. **The ablation runs on clean cached embeddings.** Its question is *which
+   backbone configuration transfers best*. Augmentation is not what
+   distinguishes one arm from another, so withholding it costs the comparison
+   nothing and buys back two orders of magnitude of compute. This produces the
+   ablation table, which is what the transfer-and-ablation objective needs.
+2. **Augmentation applies when training the single selected arm.** One backbone
+   instead of six, one configuration instead of fifteen — re-running the
+   backbone each epoch is then affordable. `random_gain`, the DEF-3
+   `human_voice` mixing and codec augmentation all land here, because the
+   **deployed** detector is the thing that has to be level- and codec-invariant.
+
+**Consequence for the thesis.** The ablation table and the deployed detector
+are two different runs with two different input pipelines. That must be stated,
+not glossed — otherwise the reported ablation reads as though it were measured
+under the same augmentation regime as the final model, which it was not. The
+honest framing: the ablation selects an architecture on clean audio; the
+selected architecture is then trained with augmentation, and its numbers are
+the ones that describe the detector.
+
+**One gap, found on audit the same day.** The transfer-and-ablation objective
+asks *two* questions: which backbone configuration, and **which target domain
+augmentation** best preserves performance. Point 1 above holds for the first —
+verified: all 15 declared arms vary only `backbones` and `fusion`, none varies
+augmentation. But `augmentation.real_audio_mixing.backgrounds` is
+`[gbif_tsavo, xenocanto]`, which are Kenyan backgrounds: **that spec *is* the
+target-domain augmentation the objective names.** Measuring whether it recovers
+cross-region transfer needs **two embedding passes for the selected backbone,
+clean and target-mixed, not one.** `cross_domain.reuse_cached_embeddings: true`
+covers the leave-one-corpus-out comparison; it does not cover this one. Cost is
+1 backbone × 2 conditions rather than 6 × 15, so it stays affordable — but it
+is a planned embedding run that the §5.1/5.2 split did not originally name.
+
+**This also settles the notebook 03/04 scope question.** 03 embeds, 04 trains.
+§5 is now split into 5.1 (notebook 03) and 5.2 (notebook 04), with 5.3 holding
+this reasoning, so the contradiction is no longer load-bearing.
+
+---
+
+### C-14 · A failed model load left 46 MB of zeros that read as progress
+
+*2026-10-04* — found by running notebook 03's cells for the first time
+
+---
+
+Notebook 03 had never been executed. Running it end to end threw
+
+```
+ModuleNotFoundError: No module named 'tensorflow'
+  File "<cell 12>", line 29, in run_backbone
+  File "<cell 10>", line  3, in load_yamnet
+```
+
+which is the expected consequence of no ML framework being installed. The
+defect is not the missing module. It is **what the failure left behind.**
+
+`run_backbone` called `open_store(backbone, dim)` *before*
+`LOADERS[backbone]()`. `open_store` creates the memmap on first call, so the
+crash left a **46 MB all-zero `yamnet.npy`** and a `yamnet_done.npy` on disk.
+`progress_report()` then prints that backbone as `0.0%` — which is
+indistinguishable from a genuine run that was interrupted before its first
+checkpoint. The model had never loaded. Nothing had been attempted.
+
+**This is C-08's failure mode in a new place: state on disk that misrepresents
+what happened.** Zeros are a valid embedding value, which is exactly why the
+`_done` mask exists; the mask was correct here, but the array's *existence*
+was itself the misleading signal.
+
+**Two fixes.**
+
+1. **New §4.1, a preflight check.** `importlib.util.find_spec` per backbone,
+   which asks whether a module could be imported without executing it —
+   milliseconds, even for TensorFlow and Torch. Prints a READY/BLOCKED table,
+   the exact `pip install` for whatever is missing, and the count of runnable
+   backbones. All six currently read BLOCKED.
+2. **`run_backbone` reordered.** Two gates before any file is touched: is the
+   backbone importable, and is there anything left to do. Then the model
+   loads. `open_store` is called only once a model is in hand. Added
+   `pending_count()`, which reads the `_done` mask to answer "is this
+   finished?" without creating a store to ask.
+
+The run loop also now catches per backbone, so a 404 from one model host
+cannot abort a completed run of another.
+
+**Verified:** the notebook now executes all 9 code cells with zero exceptions
+and writes **no files**; all six backbones report `not started` rather than
+`0.0%`. The phantom store from the reproduction was deleted.
+
+**Install note.** The six backbones need both TensorFlow and Torch. They must
+**not** go into the kernel that runs notebooks 01–02: `numpy` is 2.4.6 and
+`pandas` 3.0.5 here, newer than `laion-clap` and `panns-inference` accept, and
+pip resolves that by downgrading them — under the 29 corpus checks and 11
+config-contract tests that currently pass. Embeddings are plain `.npy`, so a
+separate venv can write them and this kernel can read them back.
+
+**Three loader references are still unverified** and will surface during the
+smoke test, not before: `tfhub.dev` URLs were superseded by Kaggle Models, the
+`microsoft/BEATs-base` Hugging Face id may not exist, and `perch_v2` points at
+`bird-vocalization-classifier/4`, which is Perch 1.x rather than the Perch 2.0
+the docstring claims.
+
+---
+
 ### C-13 · Two leaks in one wiring job, both invisible to an in-kernel check
 
 *2026-09-20* — caught by the fresh-process readback, twice, on consecutive runs

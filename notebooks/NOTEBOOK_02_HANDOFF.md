@@ -266,39 +266,93 @@ cannot crowd out Tsavo (D-23).
 
 ---
 
-## 5. What notebook 03 must do
+## 5. What notebooks 03 and 04 must do between them
+
+*Retitled 2026-10-04 (D-33). This section was "What notebook 03 must do" and
+listed eight requirements, two of which contradict each other. See the
+resolution below before reading the tables.*
+
+### 5.1 Notebook 03 — embed
 
 | | Source |
 |---|---|
 | Read the cache, not the raw audio | `outputs/prep/cache/` |
+| Frozen backbones, embeddings cached once | D-11, D-12 |
+| One `(N, dim)` float32 array + `_done` mask per backbone | resumable by construction (C-08) |
+| Row order fixed by `clip_id` sort | row *i* must mean the same clip in every backbone's array, or the arms are incomparable |
+| Fresh-process readback before trusting the arrays | C-13 — three leaks were found this way that no in-kernel check could see |
+
+### 5.2 Notebook 04 — train and report
+
+| | Source |
+|---|---|
+| Sigmoid head, 7 independent outputs | D-07 — several classes can be true at once |
 | **Apply `random_gain` per epoch** | D-16, deliberately *not* baked into the cache |
 | **Apply `band_limit` per epoch** | D-02, recommended not required |
 | **Apply codec augmentation per epoch** | the remedy for the +9.0% leak (§6) |
-| Sigmoid head, 7 independent outputs | D-07 — several classes can be true at once |
-| Frozen backbones, embeddings cached once | D-11, D-12 |
+| **Mix `human_voice` into real ambience** | DEF-3; spec is leak-guarded and test-enforced |
 | Report per-class, never pooled | thin classes would be hidden by an average |
+| Report `animal_distress` per rig | it bundles bird alarms with elephant rumbles |
 | Report `test_crossdomain` separately | D-15 |
 
-**Augmentations belong in the training loader, not the cache.**
+### 5.3 The contradiction, and how it is resolved — D-33
+
+**"Frozen backbones, embeddings cached once" and "apply augmentation per
+epoch" cannot both hold.** Augmentation acts on the *waveform*, upstream of the
+backbone. If the waveform changes every epoch then so does the embedding, so it
+cannot be computed once and cached. The original §5 asked for both in the same
+notebook. Only one is available at a time:
+
+| | Gets you | Costs you |
+|---|---|---|
+| **Cached embeddings** | 15 arms for the price of ~3 | no per-epoch waveform augmentation |
+| **Per-epoch waveform augmentation** | the invariance D-16 and DEF-3 are for | every backbone re-runs every epoch; 75 trainings becomes infeasible on CPU |
+
+**Resolution: both, in sequence, not at once.**
+
+1. **The ablation runs on clean cached embeddings.** Its question is *which
+   backbone configuration transfers best* — augmentation is not what
+   distinguishes one arm from another, so withholding it costs the comparison
+   nothing and buys back two orders of magnitude of compute. This is what
+   objective 2 needs and it is what produces the ablation table.
+2. **Augmentation applies when training the single selected arm.** At one
+   backbone instead of six, and one configuration instead of fifteen,
+   re-running the backbone each epoch is affordable. This is where `random_gain`,
+   the DEF-3 mixing and codec augmentation earn their place, because the
+   deployed detector is the thing that must be level- and codec-invariant.
+
+The ablation table and the deployed detector are therefore **two different
+runs with two different input pipelines**, and the thesis must say so rather
+than implying one run produced both.
+
+3. **One extra embedding pass, for the target-domain augmentation question.**
+   The transfer objective asks two things: which backbone configuration, and
+   *which target domain augmentation* best preserves performance. All 15
+   declared arms vary only `backbones` and `fusion`, so point 1 covers the arm
+   ranking. But `augmentation.real_audio_mixing.backgrounds` is
+   `[gbif_tsavo, xenocanto]` — Kenyan backgrounds — so **that spec is the
+   target-domain augmentation the objective names.** Measuring whether it
+   recovers cross-region transfer needs **two embedding passes for the selected
+   backbone, clean and target-mixed.** `cross_domain.reuse_cached_embeddings:
+   true` covers leave-one-corpus-out; it does not cover this. Cost is
+   1 backbone × 2 conditions, not 6 × 15.
+
+> **Why augmentation is deliberately not in the cache.** Baked in, each clip
+> gets one fixed gain forever and the model learns *"this clip is quiet"*.
+> Applied per epoch, it learns *"level carries no information"*. Level
+> normalisation (D-16) standardises the corpus but leaves the model with no
+> experience of varying level, which is the real deployment condition: the same
+> event arrives at very different amplitudes depending on range. The cache holds
+> clean canonical audio by design.
 
 ```python
 # D-16 -- per epoch, never baked into the cache. Moved out of notebook 02,
-# where it was defined and never called.
+# where it was defined and never called. Belongs to notebook 04 (5.2).
 def random_gain(y, db_range=(-20.0, 6.0), rng=None):
     rng = rng if rng is not None else np.random.default_rng(SEED)
     db = rng.uniform(*db_range)
     return (y * (10.0 ** (db / 20.0))).astype(np.float32)
 ```
-
-Level normalisation (D-16) standardises the corpus but leaves the model with
-no experience of varying level. Random gain teaches invariance and models the
-real deployment condition: the same event arrives at very different amplitudes
-depending on range.
-
- Baked in, each
-clip gets one fixed gain forever and the model learns *"this clip is quiet"*;
-applied per epoch, it learns *"level carries no information"*. The cache holds
-clean canonical audio by design.
 
 ### Ablation
 
@@ -312,6 +366,18 @@ embeddings compute once and cache, so 15 arms cost little more than three.
 
 **`clap` and `panns_cnn14` input specs in `config.yaml` are UNVERIFIED** —
 documented defaults, not confirmed by loading weights. Check before use.
+
+**Three loader references in notebook 03 §4 are also unverified** and will
+surface at the smoke test, not before (C-14):
+
+| Reference | Doubt |
+|---|---|
+| `hub.load("https://tfhub.dev/google/yamnet/1")` | `tfhub.dev` was superseded by Kaggle Models |
+| `microsoft/BEATs-base` | this Hugging Face id may not exist |
+| `bird-vocalization-classifier/4` loaded as `perch_v2` | that is Perch **1.x**, not the 2.0 the docstring claims — and if Perch 2.0's embedding width differs, `dim: 1536` is wrong too |
+
+Notebook 03 §4.1 reports which backbones are importable before any of this is
+reached; all six currently read BLOCKED because no ML framework is installed.
 
 ---
 
@@ -334,7 +400,7 @@ documented defaults, not confirmed by loading weights. Check before use.
 
 | What | Where |
 |---|---|
-| All findings and decisions (61 entries) | `notebooks/ACOUSTIC_NOTES.md` |
+| All findings and decisions (82 entries) | `notebooks/ACOUSTIC_NOTES.md` |
 | Notebook 01's figures | `notebooks/NOTEBOOK_01_HANDOFF.md` |
 | Per-class data sources | `notebooks/DATASET_INVENTORY.md` |
 | Classes, threat map, 15 ablation arms | `config.yaml` |

@@ -118,6 +118,54 @@ check("mixing restricted to train", mix.get("restrict_backgrounds_to_split") == 
 check("manifest carries labels + group",
       {"labels", "group"} <= set(m.columns))
 
+# ---------------------------------------------------------------------------
+# D-34 / C-17: the contract must hold at EVERY rate a backbone asks for, not
+# only at the 16 kHz cache. Before this, `adapt()` upsampled and zero-padded
+# the cached clip, which left the band above 8 kHz empty (F-36) and diluted
+# RMS to 0.0274 for CLAP against 0.0500 for yamnet (C-17) -- a level
+# difference that varied BETWEEN backbones, where the F-19 guarantee is that
+# level has zero variance.
+#
+# Config-level checks only: these run without audio, without ffmpeg and
+# without a model, so they execute in CI. The waveform-level assertions live
+# in notebook 03 section 3.1 and run against real clips.
+# ---------------------------------------------------------------------------
+bi = ac["backbone_inputs"]
+check("every backbone declares a model_handle",
+      all(bi[b].get("model_handle") for b in ac["backbones"]))
+
+unresolved = [b for b in ac["backbones"]
+              if str(bi[b].get("model_handle", "")).startswith("UNRESOLVED")]
+check(f"model handles resolved ({len(unresolved)} pending)", not unresolved,
+      ", ".join(unresolved) or "all set")
+
+# every declared shape must be constructible: an integer number of samples
+shapes = {}
+for b in ac["backbones"]:
+    sr_b = bi[b]["sample_rate"]
+    sec_b = bi[b]["clip_seconds"] or ac["clip_seconds"]
+    shapes[b] = (int(sr_b), float(sec_b), int(round(sr_b * sec_b)))
+check("every backbone shape is a whole number of samples",
+      all(abs(sr * sec - n) < 1e-6 for sr, sec, n in shapes.values()),
+      f"{len({(s, c) for s, c, _ in shapes.values()})} distinct shapes")
+
+# the cache can only natively serve backbones that want its own shape; the
+# rest MUST be decoded from source, so flag how many that is
+native = [b for b, (sr_b, sec_b, _) in shapes.items()
+          if (sr_b, sec_b) == (ac["sample_rate"], float(ac["clip_seconds"]))]
+check("cache-native backbones identified", len(native) >= 1,
+      f"{len(native)} native ({', '.join(native)}), "
+      f"{len(shapes) - len(native)} need source decode")
+
+# a backbone asking for a LONGER window than the cache holds must have real
+# ambience to pad with, and that ambience must come from train (D-32)
+longer = [b for b, (_, sec_b, _) in shapes.items()
+          if sec_b > float(ac["clip_seconds"])]
+amb_train = int(((m.cls == "ambience") & (m.split == "train")).sum())
+check(f"train ambience available to pad {len(longer)} long window(s)",
+      not longer or amb_train >= 40,
+      f"{amb_train} train ambience clips, need >= 40 (F-18 pool size)")
+
 print()
 print("=" * 78)
 bad = [n for ok, n, _ in results if not ok]

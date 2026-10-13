@@ -18,11 +18,25 @@ When something is fixed, move it to §4 with the commit that closed it.
 
 | | |
 |---|---|
-| **Open, blocking** | **0** — both cleared 2026-09-19 |
+| **Open, blocking** | **2** — §0 items 6 and 12 (parameterise the contract; install the ML stack) |
 | **Open, quality** | **1** — DEF-3 only (real-audio mixing, O13 work) |
-| **Open, hygiene** | **0** |
-| **Permanent limitations** | **7** — cannot be fixed, must be stated in the thesis |
-| **Closed** | **15** |
+| **Open, contract** | **3** — §0 items 7, 8, 9 (D-34: ambience padding at 5 s / 10 s, decode on the fly, provenance) |
+| **Open, hygiene** | **2** — §0 items 10, 11 (`beats_bio` handle, `perch_v2` version) |
+| **Permanent limitations** | **9** — cannot be fixed, must be stated in the thesis |
+| **Closed** | **18** — DEF-1/2/4/6/7/8 (2026-09-19), C-14/C-15/C-16 (2026-10-04) |
+
+> **2026-10-04 — C-17 closed the same day it was found.** `adapt()` padded
+> after normalising, so RMS reaching the models ranged 0.0274 (clap) to 0.0500
+> (yamnet) — level variance *between* backbones, where F-19's guarantee is zero
+> variance. Found by writing the test for D-34, not by review. Fixed by
+> normalising last; verified at all six shapes on the live path.
+
+> **2026-10-04 — two new permanent limitations, from F-36 and F-37.**
+> **Bandwidth:** 21% of clips have a source at or below 16 kHz and gain nothing
+> from re-decoding — 77% of `chainsaw`. **Duration:** `gunshot` sources reach
+> 5 s in 7.3% of cases and 10 s in 0.6%, so `perch_v2` and `clap` see mostly
+> synthesised context on the project's primary class no matter what. Neither is
+> a bug. Both must be stated.
 
 > **2026-09-19 — DEF-1, DEF-2, DEF-4, DEF-6, DEF-7 and DEF-8 are closed.**
 > Notebook 02 was re-run end to end: **37/37 cells, 0 errors**, every class
@@ -44,6 +58,19 @@ When something is fixed, move it to §4 with the commit that closed it.
 | **3** | **`human_voice` 83% predictable from packaging** (DEF-3). Mixing into real ambience closes it. Spec is safe and test-enforced; the implementation is per-epoch | scheduled | notebook 04 |
 | **4** | **Codec augmentation** (L-1) — re-encode randomly at train time so the model cannot rely on encoder fingerprints | augmentation | notebook 04 |
 | **5** | **Send the KWS ambience ask** (L-2) — the request is already written in `docs/DATA_REQUIREMENTS.md` §2.3 and has never been sent | outreach | not code |
+
+| **6** | **Parameterise the D-01 contract on `(sr, sec)`** and extend `verify_prepared_corpus.py` to assert the invariant per rate (D-34) | **blocking** | notebook 02 |
+| **7** | **Extend ambience padding to the 5 s and 10 s windows** — train-split pool only, rate-matched (D-34, F-37) | contract | notebook 02 |
+| **8** | **Decode per-backbone input on the fly** in the embedding pass instead of upsampling the 16 kHz cache (D-34, F-36) | contract | notebook 03 |
+| **9** | **Record `(sample_rate, clip_seconds)` and the ffmpeg version** beside each embedding store (D-34) | provenance | notebook 03 |
+| **10** | **`beats_bio` model handle is `UNRESOLVED`** — BEATs is not a transformers architecture; pick an EarthSpeciesProject checkpoint (C-14) | blocked | `config.yaml` |
+| **11** | **`perch_v2` version pin unconfirmed** — spec verified correct for Perch 2.0, but the handle resolved to 1.x. The `_probe_dim` check will report it (C-14) | unverified | `config.yaml` |
+| **12** | **No ML framework installed** — 0 of 6 backbones runnable. Must go in a **separate venv**: `laion-clap` and `panns-inference` will downgrade `numpy` 2.4.6 / `pandas` 3.0.5 | **blocking** | environment |
+
+**6 must be done before 8.** Re-decoding without the parameterised contract
+reintroduces the duration and level shortcuts, differently for each backbone.
+7 and 8 are then one notebook-02/03 pass. 10, 11 and 12 are prerequisites for
+any embedding run at all.
 
 **1 and 2 are one notebook-02 re-run together.** 3 and 4 both wait on
 notebook 04. 5 is an email.

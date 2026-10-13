@@ -118,6 +118,52 @@ that attack is its most identifying feature. A 10 ms ramp — the first version
 is short enough to need padding, it would have blunted **one** gunshot source
 while leaving the others sharp. A new confound traded for the old one (F-32).
 
+### 3a-bis · The cache is 16 kHz, and four backbones are not — D-34
+
+**Added 2026-10-04.** The contract above describes the **16 kHz / 3.0 s**
+cache, which is unchanged and still canonical. But `config.yaml` declares six
+backbones and only two of them want that shape:
+
+| Backbone | Wants | From the cache |
+|---|---|---|
+| `yamnet` | 16 kHz, 3.0 s | native |
+| `beats_bio` | 16 kHz, any | native |
+| `birdnet` | 48 kHz, 3.0 s | 67% empty spectrum |
+| `panns_cnn14` | 32 kHz, any | 50% empty spectrum |
+| `perch_v2` | 32 kHz, 5.0 s | 40% pad + 50% empty spectrum |
+| `clap` | 48 kHz, 10.0 s | 70% pad + 67% empty spectrum |
+
+Upsampling raises the Nyquist ceiling without adding content beneath it, so the
+band above 8 kHz is empty — **absent, not attenuated** (F-36). It is *not* a
+leak: the pad and the missing band are identical across every class, so they
+carry no class information. It is an uneven **handicap**, and since ranking
+these backbones is the ablation's whole purpose, unevenness confounds the
+result.
+
+**Measured, from the sources rather than from the cache:**
+
+```
+recoverable bandwidth   79% of clips  (21% permanent, 77% of chainsaw)
+source reaches  5.0 s   61.6%  --  gunshot  7.3%
+source reaches 10.0 s   42.3%  --  gunshot  0.6%
+```
+
+**Duration is the bigger problem and it lands on `gunshot` (F-37).** No
+re-decode fixes it; the audio is not in the file. And a third defect sat
+underneath both: `adapt()` padded *after* normalisation, so RMS arriving at the
+models ranged 0.0274 to 0.0500 across backbones where the guarantee is zero
+variance (C-17).
+
+**Remedy (D-34):** per-backbone input is **decoded from source on the fly**
+during the embedding pass — 0 GB extra, against 37 GB for per-rate caches that
+would each be read exactly once. Long windows pad with **real train-split
+ambience** rather than zeros, reusing §3a's mechanism. And the D-01 contract is
+parameterised on `(sr, sec)`, because "exactly 48,000 samples at RMS 0.05" is
+what closed the duration and level shortcuts by construction, and that
+guarantee has to hold at every rate rather than only at 16 kHz.
+
+---
+
 ### 3b · Defined but NOT applied — these are yours to use in training
 
 **These four exist, and none touches the cache.** The cache holds clean
